@@ -8,6 +8,13 @@ let agents work on it. A **template** sets a Tracker up for one kind of project:
 tasks to start from, the method, the prompts an agent follows and the reference pages a person
 reads.
 
+https://github.com/user-attachments/assets/04a1ab67-4cae-45cb-948d-0fb5f7a22a90
+
+A one-minute tour, with sound: an agent takes the next ready task, runs its done check and reports
+the result; people see the same task change in the web app; a Tracker starts from the post-quantum
+template. Everything shown of the Tracker is a local install of this repository with demo data; the
+secret broker is a drawing.
+
 The **[Tracker application](tracker/)** is a service of its own, one per project, with its own
 Postgres database: its Overall, Current week, Scope and Engineering views, people and their roles,
 agents with keys of their own, and an MCP endpoint through which agents take and finish tasks. The

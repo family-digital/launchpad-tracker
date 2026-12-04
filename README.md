@@ -1,6 +1,6 @@
 # Launchpad Tracker
 
-A source-available project tracker for people and agents, with templates.
+An open-source project tracker for people and agents, with templates.
 
 A **Tracker** holds a project's goals and tasks, each task with a done check (a command that
 says when it is finished), its status, its history, the people working on it and the keys that

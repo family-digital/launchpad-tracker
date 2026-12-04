@@ -257,3 +257,11 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
 - **Why:** The rule failed the leak check of a dependency update's pull request on a package's
   version.
 - **Reversible:** Yes.
+
+### The README's tour video is a GitHub attachment, not a file in the repository
+- **What:** The one-minute video at the top of the README is uploaded to GitHub as an attachment
+  (a `github.com/user-attachments/assets/...` link) rather than committed.
+- **Why:** GitHub plays an attachment link in the README; it does not play a video file from the
+  repository there. It also keeps about 12 MB out of every clone. To replace the video, upload the
+  new one in an issue or pull request on GitHub and swap the link.
+- **Reversible:** Yes.

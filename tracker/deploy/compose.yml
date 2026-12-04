@@ -1,0 +1,80 @@
+# One Tracker on one machine: the app and its own Postgres, for a customer
+# without a cluster (a cluster takes deploy/k8s instead).
+#
+#   cp deploy/tracker.env.example deploy/tracker.env    # and fill it in
+#   docker compose -f deploy/compose.yml --env-file deploy/tracker.env up -d --build
+#
+# With TRACKER_IMAGE empty the image is built here, from this checkout, as
+# launchpad-tracker:local; set it to a release's image to run that instead.
+#
+# The app answers on 127.0.0.1:${TRACKER_PORT:-3000}; the machine's own TLS
+# proxy (Caddy, nginx, a load balancer) serves it at APP_URL. Postgres keeps
+# its data in the `tracker-data` volume and is reachable from the app alone.
+name: tracker
+
+services:
+  tracker:
+    image: ${TRACKER_IMAGE:-launchpad-tracker:local}
+    build:
+      context: ..
+      # The pages are built with the same Engineering names as the server takes (ENG_NAMES, below).
+      args:
+        VITE_ENG_NAMES: ${ENG_NAMES:-}
+    environment:
+      APP_URL: ${APP_URL:?APP_URL is where people reach this Tracker, https://tracker.example.com}
+      # The host app whose signed link opens the Tracker: its name, its address and its public key (npm run keys), all
+      # three or none (none: people sign in on the Tracker's own page alone).
+      HOST_NAME: ${HOST_NAME:-}
+      HOST_URL: ${HOST_URL:-}
+      HOST_PUBLIC_KEY: ${HOST_PUBLIC_KEY:-}
+      # A second host key while the host moves to a new one (empty: none).
+      HOST_PUBLIC_KEY_NEXT: ${HOST_PUBLIC_KEY_NEXT:-}
+      # Whether the host's link signs people in (empty: yes; no: HOST_URL is only the project's home), and the team
+      # guide (empty: the one the image was built with, if any, for staff alone; off: none) and whether the sign-in
+      # pages show it (empty: no).
+      HOST_SIGNS_IN: ${HOST_SIGNS_IN:-}
+      HELP_URL: ${HELP_URL:-}
+      HELP_ON_SIGN_IN: ${HELP_ON_SIGN_IN:-}
+      SESSION_HOURS: ${SESSION_HOURS:-12}
+      # Alerts: the project's Slack channel (empty: shown on the page only) and the hour (UTC) they're swept.
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      ALERT_HOUR: ${ALERT_HOUR:-13}
+      # Our team's Google sign-in, and mail for invites and sign-in links: each all of its settings or none.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_DOMAINS: ${GOOGLE_DOMAINS:-}
+      GOOGLE_ADMINS: ${GOOGLE_ADMINS:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      # Engineering (docs/API.md, "Engineering"): a project's Tracker or the company's, who is staff, and this project's id.
+      TRACKER_MODE: ${TRACKER_MODE:-project}
+      ENG_PROJECT: ${ENG_PROJECT:-}
+      ENG_NAMES: ${ENG_NAMES:-}
+      ENG_TIME_ZONE: ${ENG_TIME_ZONE:-}
+      # The password rides apart from the address, so it is set once, here and for Postgres alike.
+      DATABASE_URL: postgres://tracker@postgres:5432/tracker
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is the Tracker's database password; make one with openssl rand -hex 24}
+    ports:
+      - 127.0.0.1:${TRACKER_PORT:-3000}:3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18-alpine@sha256:ff64c9e3bdf8e2120107d3559de8db314e8305f7e38c5105903c6295876738ff
+    environment:
+      POSTGRES_USER: tracker
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: tracker
+    volumes:
+      - tracker-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "tracker"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  tracker-data:

@@ -1,0 +1,480 @@
+{
+  "goal": "Move every system in scope to post-quantum cryptography, highest risk first, without breaking clients.",
+  "process": "Inventory before change; plan the waves; one pull request per repository per step; production, rotation and deletion wait for their owner.",
+  "rules": [
+    "Take the first item whose status is ready and whose needs are done.",
+    "Write the item's done check before the work; when it passes, set the item done with a one-line result.",
+    "An item marked planning produces new items, each with its own done check.",
+    "Never weaken a test to make a check pass.",
+    "Changes to production, rotations and deletions wait for the owner of the system."
+  ],
+  "goals": [
+    {
+      "name": "Inventory",
+      "means": "Every use of public-key cryptography in scope is a finding in an inventory file that passes `inventory_to_tasks.py check`, and what was not looked at is written down with the reason."
+    },
+    {
+      "name": "Plan the waves",
+      "means": "Every finding that needs a change is a task in its wave, with a done check and, for a production change, a named owner who decides when."
+    },
+    {
+      "name": "Wave 0: code and CI",
+      "means": "Changes that touch nothing running: dependencies pinned by hash, runtimes and libraries that offer post-quantum key exchange, algorithms made configurable and versioned, checks in CI."
+    },
+    {
+      "name": "Wave 1: TLS at the edge",
+      "means": "Every public endpoint negotiates X25519MLKEM768 with clients that offer it and still serves clients that do not. Each change made only with its owner's go."
+    },
+    {
+      "name": "Wave 2: internal TLS, databases and caches",
+      "means": "Traffic between our own services, to databases and caches, and over SSH and VPN uses hybrid post-quantum key exchange wherever both ends support it."
+    },
+    {
+      "name": "Wave 3: our own protocols to hybrid",
+      "means": "Protocols we define (tokens, webhooks, message encryption) carry a version, use a hybrid of a post-quantum and a classical algorithm with both required, and accept the old version for a stated period with test vectors."
+    },
+    {
+      "name": "Wave 4: vendor-blocked items",
+      "means": "Every item only a vendor can change has a dated status from the vendor's own documentation, an interim measure where one exists, and verifiers ready for when the vendor ships."
+    },
+    {
+      "name": "Wave 5: rotate secrets",
+      "means": "Secrets that crossed channels with classical key exchange are replaced, each only after every channel it crosses is post-quantum, and the old values are revoked."
+    },
+    {
+      "name": "Verify and watch",
+      "means": "A dated verification of every endpoint and system, and a standing check of vendors and versions that turns news into tasks."
+    }
+  ],
+  "items": [
+    {
+      "id": "pqc-inv-01",
+      "status": "ready",
+      "what": "Agree the scope and the owners. List the systems, repositories and cloud accounts in scope, what is out of scope and why, and for each system the person who decides changes to it in production.",
+      "capabilities": [
+        "none"
+      ],
+      "done_check": "The inventory's scope section lists systems, repositories, cloud accounts and not_covered, and each system in scope has a named owner.",
+      "needs": [],
+      "plan_items": [
+        "Inventory / Scope and owners"
+      ],
+      "reference": "playbook.md",
+      "url": "playbook.md"
+    },
+    {
+      "id": "pqc-inv-02",
+      "status": "ready",
+      "what": "Inventory every repository in scope with prompts/inventory-repo.md. One inventory file per repository, made read-only by an agent or a person; nothing in the repository changes.",
+      "capabilities": [
+        "repo-read"
+      ],
+      "done_check": "For each repository in scope: python3 templates/pqc-migration/tools/inventory_to_tasks.py check inventory/<repository>.json exits 0.",
+      "needs": [
+        "pqc-inv-01"
+      ],
+      "plan_items": [
+        "Inventory / Repositories"
+      ],
+      "reference": "prompts/inventory-repo.md",
+      "url": "prompts/inventory-repo.md"
+    },
+    {
+      "id": "pqc-inv-03",
+      "status": "ready",
+      "what": "Inventory every cloud account in scope with prompts/inventory-live-cloud.md. Read-only: load balancer and CDN TLS policies, API gateways, key types in the key service, certificates, database TLS settings.",
+      "capabilities": [
+        "cloud-read"
+      ],
+      "done_check": "For each cloud account in scope: python3 templates/pqc-migration/tools/inventory_to_tasks.py check inventory/cloud-<label>.json exits 0, and its scope lists any service that could not be read.",
+      "needs": [
+        "pqc-inv-01"
+      ],
+      "plan_items": [
+        "Inventory / Cloud accounts"
+      ],
+      "reference": "prompts/inventory-live-cloud.md",
+      "url": "prompts/inventory-live-cloud.md"
+    },
+    {
+      "id": "pqc-inv-04",
+      "status": "ready",
+      "what": "Measure what you serve and what you call. For every public endpoint and every outside service you call, record which key-exchange group it negotiates when offered X25519MLKEM768 (prompts/verify.md, step 1).",
+      "capabilities": [
+        "none"
+      ],
+      "done_check": "Every endpoint and outside service in scope has a finding, or a line in the verification record, with the negotiated group and the date.",
+      "needs": [
+        "pqc-inv-01"
+      ],
+      "plan_items": [
+        "Inventory / Endpoints and dependencies"
+      ],
+      "reference": "prompts/verify.md",
+      "url": "prompts/verify.md"
+    },
+    {
+      "id": "pqc-plan-01",
+      "status": "ready",
+      "what": "Turn the inventories into waves with prompts/plan.md. Merge the inventories, check each finding's tier and wave, convert them into tasks with tools/inventory_to_tasks.py and add them to this plan.",
+      "capabilities": [
+        "none"
+      ],
+      "done_check": "python3 templates/pqc-migration/tools/inventory_to_tasks.py convert inventory/all.json > plan-findings.json succeeds, and every finding whose change_type is not none is an item in the Tracker or in plan-findings.json.",
+      "needs": [
+        "pqc-inv-02",
+        "pqc-inv-03",
+        "pqc-inv-04"
+      ],
+      "plan_items": [
+        "Plan the waves / Findings into tasks"
+      ],
+      "planning": true,
+      "reference": "prompts/plan.md",
+      "url": "prompts/plan.md"
+    },
+    {
+      "id": "pqc-plan-02",
+      "status": "ready",
+      "what": "Name an owner and a window for every production change. Each task with the production-change capability gets the owner who decides it and when it can happen.",
+      "capabilities": [
+        "owner-decision"
+      ],
+      "done_check": "Every item with the production-change capability has an owner named in its finding and a planned window or an explicit 'not yet'.",
+      "needs": [
+        "pqc-plan-01"
+      ],
+      "plan_items": [
+        "Plan the waves / Owners and windows"
+      ],
+      "reference": "playbook.md",
+      "url": "playbook.md"
+    },
+    {
+      "id": "pqc-w0-01",
+      "status": "ready",
+      "what": "Pin every dependency and container image by hash. Lock files with hashes, installs that refuse anything else, images referenced by digest, CI actions by commit.",
+      "capabilities": [
+        "repo-write"
+      ],
+      "done_check": "In each repository: installs use the hashed lock file (for example pip --require-hashes, npm ci, uv sync --locked), images are referenced by @sha256 digest and CI actions by full commit; CI passes.",
+      "needs": [
+        "pqc-plan-01"
+      ],
+      "plan_items": [
+        "Wave 0: code and CI / Pin by hash"
+      ],
+      "reference": "recommendations/12-signing-and-hash-pinning.md",
+      "url": "recommendations/12-signing-and-hash-pinning.md"
+    },
+    {
+      "id": "pqc-w0-02",
+      "status": "ready",
+      "what": "Move runtimes and base images to versions that offer X25519MLKEM768 by default. Use the runtime table to pick the versions; this changes clients' outbound TLS and is tested in CI before any deploy.",
+      "capabilities": [
+        "repo-write",
+        "dependency-upgrade"
+      ],
+      "done_check": "For each service: the runtime's version command in the built image shows a version that the runtime table lists as offering X25519MLKEM768 by default, and a test connection to a hybrid-capable server reports group X25519MLKEM768.",
+      "needs": [
+        "pqc-plan-01"
+      ],
+      "plan_items": [
+        "Wave 0: code and CI / Runtimes and libraries"
+      ],
+      "reference": "recommendations/03-tls-clients-and-runtimes.md",
+      "url": "recommendations/03-tls-clients-and-runtimes.md"
+    },
+    {
+      "id": "pqc-w0-03",
+      "status": "ready",
+      "what": "Make algorithms configurable and versioned in code we own. Key documents carry a version, verifiers take the algorithm from the pinned key and not from the message, and no algorithm name is hard-coded at a call site.",
+      "capabilities": [
+        "repo-write"
+      ],
+      "done_check": "Tests exist and pass that refuse: a token or message signed with the wrong key, one whose algorithm header differs from the pinned key's, and one whose algorithm is not in the configured list.",
+      "needs": [
+        "pqc-plan-01"
+      ],
+      "plan_items": [
+        "Wave 0: code and CI / Agility"
+      ],
+      "reference": "recommendations/07-tokens-jwt-oidc-saml.md",
+      "url": "recommendations/07-tokens-jwt-oidc-saml.md"
+    },
+    {
+      "id": "pqc-w0-04",
+      "status": "ready",
+      "what": "Add a CI check that lists public-key algorithm uses and fails on a new one not in the inventory. It keeps the inventory true after the migration starts.",
+      "capabilities": [
+        "repo-write"
+      ],
+      "done_check": "A pull request that adds a new RSA or elliptic-curve key generation, signature or key exchange outside the inventory fails CI with a message naming the file and line.",
+      "needs": [
+        "pqc-plan-01"
+      ],
+      "plan_items": [
+        "Wave 0: code and CI / Keep the inventory true"
+      ],
+      "reference": "prompts/wave0-builder.md",
+      "url": "prompts/wave0-builder.md"
+    },
+    {
+      "id": "pqc-w1-01",
+      "status": "ready",
+      "what": "Turn on hybrid key exchange at each public endpoint, with its owner's go. Prepare the change per endpoint with prompts/edge-tls.md; the owner applies it or approves it in a stated window.",
+      "capabilities": [
+        "config-change",
+        "production-change",
+        "owner-decision"
+      ],
+      "done_check": "For each public endpoint: openssl s_client -connect HOST:443 -groups X25519MLKEM768 -brief </dev/null reports group X25519MLKEM768.",
+      "needs": [
+        "pqc-plan-02"
+      ],
+      "plan_items": [
+        "Wave 1: TLS at the edge / Hybrid key exchange"
+      ],
+      "reference": "recommendations/01-tls-public-edge.md",
+      "url": "recommendations/01-tls-public-edge.md"
+    },
+    {
+      "id": "pqc-w1-02",
+      "status": "ready",
+      "what": "Prove classical clients still connect after each edge change. Test with a client that offers only X25519 and one that offers only P-256, and watch the endpoint's error rate for a day.",
+      "capabilities": [
+        "none"
+      ],
+      "done_check": "For each changed endpoint: openssl s_client -connect HOST:443 -groups X25519 -brief and -groups P-256 both complete a handshake, and the error rate did not rise.",
+      "needs": [
+        "pqc-w1-01"
+      ],
+      "plan_items": [
+        "Wave 1: TLS at the edge / Classical clients"
+      ],
+      "reference": "prompts/verify.md",
+      "url": "prompts/verify.md"
+    },
+    {
+      "id": "pqc-w2-01",
+      "status": "ready",
+      "what": "Move internal TLS and the service mesh to hybrid key exchange. Prepare each change with prompts/internal-tls.md; production changes wait for their owners.",
+      "capabilities": [
+        "config-change",
+        "production-change",
+        "owner-decision"
+      ],
+      "done_check": "For each internal endpoint or mesh: the proxy's or mesh's logs, or a test connection from inside the network, show X25519MLKEM768 negotiated.",
+      "needs": [
+        "pqc-w0-02",
+        "pqc-plan-02"
+      ],
+      "plan_items": [
+        "Wave 2: internal TLS, databases and caches / Services and mesh"
+      ],
+      "reference": "recommendations/02-tls-internal-and-mesh.md",
+      "url": "recommendations/02-tls-internal-and-mesh.md"
+    },
+    {
+      "id": "pqc-w2-02",
+      "status": "ready",
+      "what": "Move database and cache connections to hybrid key exchange where server and client support it. Record a vendor status for each managed service that does not yet.",
+      "capabilities": [
+        "config-change",
+        "production-change",
+        "owner-decision"
+      ],
+      "done_check": "For each database or cache: the server's TLS group setting includes X25519MLKEM768 and a client connection reports it, or the item records the vendor's dated status.",
+      "needs": [
+        "pqc-w0-02",
+        "pqc-plan-02"
+      ],
+      "plan_items": [
+        "Wave 2: internal TLS, databases and caches / Databases and caches"
+      ],
+      "reference": "recommendations/06-database-and-cache-connections.md",
+      "url": "recommendations/06-database-and-cache-connections.md"
+    },
+    {
+      "id": "pqc-w2-03",
+      "status": "ready",
+      "what": "Move SSH to post-quantum key exchange on servers, bastions, CI and laptops. Prefer mlkem768x25519-sha256; check client defaults that override it.",
+      "capabilities": [
+        "config-change",
+        "production-change"
+      ],
+      "done_check": "For each SSH server in scope: ssh -v HOST exit 2>&1 | grep 'kex: algorithm' shows mlkem768x25519-sha256 (or sntrup761x25519-sha512).",
+      "needs": [
+        "pqc-plan-02"
+      ],
+      "plan_items": [
+        "Wave 2: internal TLS, databases and caches / SSH"
+      ],
+      "reference": "recommendations/04-ssh.md",
+      "url": "recommendations/04-ssh.md"
+    },
+    {
+      "id": "pqc-w2-04",
+      "status": "ready",
+      "what": "Move VPN tunnels to post-quantum key exchange or add a pre-shared key layer. Use the VPN's hybrid mode where it has one; otherwise add a rotated pre-shared key as an interim.",
+      "capabilities": [
+        "config-change",
+        "production-change",
+        "owner-decision"
+      ],
+      "done_check": "For each tunnel: its configuration shows a hybrid post-quantum key exchange or a pre-shared key, and the tunnel is up.",
+      "needs": [
+        "pqc-plan-02"
+      ],
+      "plan_items": [
+        "Wave 2: internal TLS, databases and caches / VPN"
+      ],
+      "reference": "recommendations/05-vpn-and-wireguard.md",
+      "url": "recommendations/05-vpn-and-wireguard.md"
+    },
+    {
+      "id": "pqc-w3-01",
+      "status": "ready",
+      "what": "Move message and payload encryption we define to hybrid HPKE. A versioned key document, ML-KEM-768 with X25519, test vectors, and the old version accepted for a stated period.",
+      "capabilities": [
+        "repo-write",
+        "production-change"
+      ],
+      "done_check": "Tests pass: a message sealed with the new version opens; one sealed with the old version opens until its end date; a message whose version does not match the recipient's key is refused.",
+      "needs": [
+        "pqc-w0-03"
+      ],
+      "plan_items": [
+        "Wave 3: our own protocols to hybrid / Encryption"
+      ],
+      "reference": "prompts/own-protocols-hybrid.md",
+      "url": "prompts/own-protocols-hybrid.md"
+    },
+    {
+      "id": "pqc-w3-02",
+      "status": "ready",
+      "what": "Move signatures we define (tokens, webhooks, signed requests) to ML-DSA-65 plus a classical signature, both required. Publish both public keys in a versioned key document; verifiers accept the old form for a stated period.",
+      "capabilities": [
+        "repo-write",
+        "production-change"
+      ],
+      "done_check": "Tests pass: removing either signature fails verification; a wrong key fails; an algorithm not in the key document fails; old-form tokens verify until their end date.",
+      "needs": [
+        "pqc-w0-03"
+      ],
+      "plan_items": [
+        "Wave 3: our own protocols to hybrid / Signatures"
+      ],
+      "reference": "recommendations/07-tokens-jwt-oidc-saml.md",
+      "url": "recommendations/07-tokens-jwt-oidc-saml.md"
+    },
+    {
+      "id": "pqc-w4-01",
+      "status": "ready",
+      "what": "Record each vendor-blocked item's status from the vendor's own documentation, with the date checked. Add the interim measure where one exists (for example a symmetric client secret of 64 random bytes over a hybrid channel).",
+      "capabilities": [
+        "vendor-follow-up"
+      ],
+      "done_check": "Every blocked item has a note: the vendor's documented status, the source URL, the date checked, and the interim measure or 'none available'.",
+      "needs": [
+        "pqc-plan-01"
+      ],
+      "plan_items": [
+        "Wave 4: vendor-blocked items / Vendor status"
+      ],
+      "reference": "prompts/vendor-watch.md",
+      "url": "prompts/vendor-watch.md"
+    },
+    {
+      "id": "pqc-w4-02",
+      "status": "ready",
+      "what": "Make verifiers ready for post-quantum tokens before identity providers ship them. Accept ML-DSA (JOSE 'ML-DSA-65', key type 'AKP') when the configured key says so, behind the same algorithm checks.",
+      "capabilities": [
+        "repo-write"
+      ],
+      "done_check": "A test signs a token with an ML-DSA-65 test key and the verifier accepts it only when the configured key is ML-DSA-65.",
+      "needs": [
+        "pqc-w0-03"
+      ],
+      "plan_items": [
+        "Wave 4: vendor-blocked items / Verifiers ready"
+      ],
+      "reference": "recommendations/07-tokens-jwt-oidc-saml.md",
+      "url": "recommendations/07-tokens-jwt-oidc-saml.md"
+    },
+    {
+      "id": "pqc-w5-01",
+      "status": "ready",
+      "what": "Rotate each secret that crossed a channel with classical key exchange, after every channel it crosses is post-quantum. Follow prompts/rotate.md; the owner decides when, and the old value is revoked.",
+      "capabilities": [
+        "secret-rotation",
+        "production-change",
+        "owner-decision"
+      ],
+      "done_check": "For each such secret: the new value is in use, the old value is revoked (a call with it fails), and each channel it crosses reports X25519MLKEM768.",
+      "needs": [
+        "pqc-w1-01",
+        "pqc-w2-01",
+        "pqc-w2-02"
+      ],
+      "plan_items": [
+        "Wave 5: rotate secrets / Rotate"
+      ],
+      "reference": "prompts/rotate.md",
+      "url": "prompts/rotate.md"
+    },
+    {
+      "id": "pqc-w5-02",
+      "status": "ready",
+      "what": "Reissue long-lived signing keys and private CAs as post-quantum or hybrid where every verifier accepts them. Keep the classical key alongside until the last verifier moves.",
+      "capabilities": [
+        "secret-rotation",
+        "production-change",
+        "owner-decision"
+      ],
+      "done_check": "For each long-lived signing key or private CA: the new key's algorithm is ML-DSA (or a composite), verifiers accept it in a test, and the old key's retirement date is recorded.",
+      "needs": [
+        "pqc-w3-02"
+      ],
+      "plan_items": [
+        "Wave 5: rotate secrets / Reissue signing keys"
+      ],
+      "reference": "recommendations/11-certificates-and-pki.md",
+      "url": "recommendations/11-certificates-and-pki.md"
+    },
+    {
+      "id": "pqc-ver-01",
+      "status": "ready",
+      "what": "Verify every endpoint and system with prompts/verify.md and keep the dated record. Run it after each wave and before closing the project.",
+      "capabilities": [
+        "none"
+      ],
+      "done_check": "A verification record dated after the last change lists each endpoint and system with the negotiated group or algorithm, and none in scope is still classical without an open item.",
+      "needs": [
+        "pqc-w1-02"
+      ],
+      "plan_items": [
+        "Verify and watch / Verification record"
+      ],
+      "reference": "prompts/verify.md",
+      "url": "prompts/verify.md"
+    },
+    {
+      "id": "pqc-ver-02",
+      "status": "ready",
+      "what": "Run prompts/vendor-watch.md every month. Each change it finds in a vendor's or runtime's support becomes an item, with the source and the date.",
+      "capabilities": [
+        "none"
+      ],
+      "done_check": "The last vendor-watch report is less than 35 days old, and each change it found is an item.",
+      "needs": [
+        "pqc-w4-01"
+      ],
+      "plan_items": [
+        "Verify and watch / Vendor watch"
+      ],
+      "reference": "prompts/vendor-watch.md",
+      "url": "prompts/vendor-watch.md"
+    }
+  ]
+}

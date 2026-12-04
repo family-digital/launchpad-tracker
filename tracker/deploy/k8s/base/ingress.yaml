@@ -1,0 +1,18 @@
+# The way in. The overlay names the host and its TLS certificate; the cluster's
+# own ingress controller (Traefik, say) serves it.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tracker
+spec:
+  rules:
+    - host: tracker.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: tracker
+                port:
+                  number: 80

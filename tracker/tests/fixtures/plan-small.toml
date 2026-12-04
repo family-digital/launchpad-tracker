@@ -1,0 +1,131 @@
+# A small plan in the plan tool's format (v0.1.0, docs/project-plan.toml), made to try each rule
+# of server/tracker/planImport.js: a start on a Wednesday; a break the plan takes a week out for
+# (three working days) and the Tracker doesn't (its Monday isn't in it); a second phase from week 4;
+# both kinds of milestone, one on a day of its own; a dependency needed in a plan week and one not;
+# owners; two items of one name; and each item status.
+
+title = "Small plan"
+client = "Example Co"
+team = "Example Studio"
+summary = '''
+Phase 1 is the first release,
+in week 3.
+'''
+start = 2026-11-18
+
+[[break]]
+name = "Thanksgiving"
+from = 2026-11-25
+to = 2026-11-29
+
+[[break]]
+name = "Holiday hold"
+from = 2026-12-19
+to = 2027-01-03
+
+[[phase]]
+number = 1
+name = "Phase 1"
+start_week = 1
+
+[[phase]]
+number = 2
+name = "Second release"
+start_week = 4
+
+[[milestone]]
+id = "brand-assets"
+name = "Brand assets"
+kind = "input"
+phase = 1
+week = 1
+status = "done"
+done_on = 2026-11-18
+notes = "From the designers."
+
+[[milestone]]
+id = "kickoff-day"
+name = "Kickoff day"
+kind = "milestone"
+phase = 1
+week = 1
+date = 2026-11-23
+
+[[milestone]]
+id = "second-release"
+name = "Second release in the stores"
+kind = "milestone"
+phase = 2
+week = 2
+notes = '''
+Order Form §2.
+'''
+
+[[dependency]]
+name = "App store accounts"
+source = "Example Co"
+needed = "End of phase 2 week 1"
+blocks = "The second release"
+risk = 2
+status = "asked"
+notes = "Apple takes a week."
+
+[[dependency]]
+name = "Sign-off"
+source = "Example Co (Pat)"
+needed = "By launch"
+risk = 1
+status = "open"
+
+[[workstream]]
+name = "Accounts"
+phase = 1
+note = "up in week 2"
+intro = '''
+Who signs in,
+and what each may do.
+'''
+
+[[workstream.item]]
+name = "Sign-in"
+weeks = "1-2"
+status = "started"
+risk = 2
+owner = "Sam Lee"
+spec = "Email and password."
+notes = '''
+Waits on the brand assets.
+
+Then the roles.
+'''
+
+[[workstream.item]]
+name = "Roles"
+weeks = "3"
+status = "blocked"
+risk = 1
+
+[[workstream.item]]
+name = "Roles"
+status = "done"
+
+[[workstream]]
+name = "Release"
+phase = 2
+
+[[workstream.item]]
+name = "Store listing"
+weeks = "1–2"
+owner = "Sam Lee"
+
+[[workstream.item]]
+name = "Screenshots"
+weeks = "2"
+owner = "Ana Díaz"
+
+[[decision]]
+name = "One app for everyone"
+meaning = '''
+Staff and members use the same app;
+what they see follows their role.
+'''

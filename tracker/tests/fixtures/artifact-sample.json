@@ -1,0 +1,841 @@
+{
+ "takenAt": "2026-11-18T12:13:00Z",
+ "mode": "daily",
+ "artifact": "https://artifact.example/plans/studio-website",
+ "collections": {
+  "tasks": [
+   {
+    "id": "t-write-home-copy",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-17",
+     "goal": "g-site",
+     "note": "Read by Noor.",
+     "owner": "ari",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "person",
+     "src": "",
+     "start": "2026-11-16",
+     "status": "done",
+     "title": "Write the home page copy",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": "The words for the home page: what the studio does, for whom, and how to reach it."
+    }
+   },
+   {
+    "id": "t-pick-fonts",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-16",
+     "goal": "g-design",
+     "note": "",
+     "owner": "ari",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "agent",
+     "src": "Pull request 101",
+     "start": "2026-11-16",
+     "status": "done",
+     "title": "Pick the two typefaces",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": "",
+     "extra": true,
+     "url": "https://github.com/example-org/website/pull/101"
+    }
+   },
+   {
+    "id": "t-colour-tokens",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-17",
+     "goal": "g-design",
+     "note": "",
+     "owner": "ari",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "agent",
+     "src": "Pull request 102",
+     "start": "2026-11-16",
+     "status": "done",
+     "title": "Colour tokens for light and dark",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": "",
+     "url": "https://github.com/example-org/website/pull/102"
+    }
+   },
+   {
+    "id": "t-button-styles",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-17",
+     "goal": "g-design",
+     "note": "",
+     "owner": "ari",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "agent",
+     "src": "Pull request 104",
+     "start": "2026-11-17",
+     "status": "done",
+     "title": "Buttons: primary, quiet and danger",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": "",
+     "extra": true,
+     "url": "https://github.com/example-org/website/pull/104"
+    }
+   },
+   {
+    "id": "t-nav-bar",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-18",
+     "goal": "g-site",
+     "note": "",
+     "owner": "ari",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "agent",
+     "src": "Pull request 105",
+     "start": "2026-11-17",
+     "status": "done",
+     "title": "The navigation bar, phone and desktop",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": "",
+     "url": "https://github.com/example-org/website/pull/105"
+    }
+   },
+   {
+    "id": "t-contact-form",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-18",
+     "goal": "g-site",
+     "note": "",
+     "owner": "sam",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "agent",
+     "src": "Pull request 106",
+     "start": "2026-11-16",
+     "status": "done",
+     "title": "The contact form and its thank-you page",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": "",
+     "url": "https://github.com/example-org/website/pull/106"
+    }
+   },
+   {
+    "id": "t-sam-resize",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-20",
+     "goal": "g-site",
+     "note": "",
+     "owner": "sam",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "person",
+     "src": "",
+     "start": "2026-11-16",
+     "status": "doing",
+     "title": "Resize the portfolio images",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": "Every image under two widths, so the pages load fast on a phone."
+    }
+   },
+   {
+    "id": "t-move-images",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-20",
+     "goal": "g-site",
+     "note": "",
+     "owner": "ari",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "person",
+     "src": "",
+     "start": "2026-11-19",
+     "status": "todo",
+     "title": "Move the images to the new pages",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "t-sam-resize",
+     "week": "2026-W47",
+     "what": ""
+    }
+   },
+   {
+    "id": "t-noor-review",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-20",
+     "goal": "g-design",
+     "note": "",
+     "owner": "noor",
+     "parts": [],
+     "priority": "low",
+     "proposed": false,
+     "setBy": "person",
+     "src": "",
+     "start": "2026-11-16",
+     "status": "todo",
+     "title": "Noor reviews the pages on her phone",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": ""
+    }
+   },
+   {
+    "id": "t-noor-logo",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-19",
+     "goal": "g-design",
+     "note": "",
+     "owner": "noor",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "person",
+     "src": "",
+     "start": "2026-11-18",
+     "status": "todo",
+     "title": "Noor sends the logo files",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": ""
+    }
+   },
+   {
+    "id": "t-sitemap",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-17",
+     "goal": "g-site",
+     "note": "",
+     "owner": "sam",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "agent",
+     "src": "Pull request 107",
+     "start": "2026-11-17",
+     "status": "done",
+     "title": "A sitemap and page titles",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": "",
+     "extra": true,
+     "url": "https://github.com/example-org/website/pull/107"
+    }
+   },
+   {
+    "id": "t-404-page",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-18",
+     "goal": "g-site",
+     "note": "",
+     "owner": "sam",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "agent",
+     "src": "",
+     "start": "2026-11-17",
+     "status": "done",
+     "title": "A page for an address that isn't there",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": "",
+     "extra": true
+    }
+   },
+   {
+    "id": "t-hosting",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-19",
+     "goal": "g-site",
+     "note": "",
+     "owner": "ari",
+     "parts": [],
+     "priority": "low",
+     "proposed": false,
+     "setBy": "person",
+     "src": "",
+     "start": "2026-11-18",
+     "status": "todo",
+     "title": "Choose where the site is hosted",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": ""
+    }
+   },
+   {
+    "id": "t-analytics",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-20",
+     "goal": "g-site",
+     "note": "",
+     "owner": "sam",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "agent",
+     "src": "",
+     "start": "2026-11-19",
+     "status": "todo",
+     "title": "Count visits without cookies",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": ""
+    }
+   },
+   {
+    "id": "t-demo-script",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-17",
+     "goal": "g-demo",
+     "note": "",
+     "owner": "ari",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "agent",
+     "src": "",
+     "start": "2026-11-16",
+     "status": "done",
+     "title": "Write the demo's script",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": "",
+     "extra": true
+    }
+   },
+   {
+    "id": "t-demo-data",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-18",
+     "goal": "g-demo",
+     "note": "",
+     "owner": "sam",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "agent",
+     "src": "Pull request 108",
+     "start": "2026-11-17",
+     "status": "done",
+     "title": "Sample data for the demo",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": "",
+     "extra": true,
+     "url": "https://github.com/example-org/website/pull/108"
+    }
+   },
+   {
+    "id": "t-demo-accounts",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-19",
+     "goal": "g-demo",
+     "note": "",
+     "owner": "ari",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "agent",
+     "src": "",
+     "start": "2026-11-18",
+     "status": "doing",
+     "title": "Demo accounts for the partner's team",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": ""
+    }
+   },
+   {
+    "id": "t-demo-slides",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-19",
+     "goal": "g-demo",
+     "note": "",
+     "owner": "mika",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "person",
+     "src": "",
+     "start": "2026-11-18",
+     "status": "todo",
+     "title": "Three slides to open the demo",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": ""
+    }
+   },
+   {
+    "id": "t-forms-a11y",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-18",
+     "goal": "g-design",
+     "note": "",
+     "owner": "sam",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "agent",
+     "src": "",
+     "start": "2026-11-17",
+     "status": "done",
+     "title": "Forms read well with a screen reader",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": "",
+     "extra": true
+    }
+   },
+   {
+    "id": "t-print-styles",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "",
+     "goal": "g-design",
+     "note": "",
+     "owner": "sam",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "person",
+     "src": "",
+     "start": "",
+     "status": "todo",
+     "title": "Pages print without the navigation",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "",
+     "what": ""
+    }
+   },
+   {
+    "id": "t-newsletter",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "",
+     "goal": "",
+     "note": "",
+     "owner": "",
+     "parts": [],
+     "priority": "",
+     "proposed": false,
+     "setBy": "agent",
+     "src": "",
+     "start": "",
+     "status": "todo",
+     "title": "A newsletter sign-up, later",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "",
+     "what": ""
+    }
+   },
+   {
+    "id": "t-blog",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-20",
+     "goal": "",
+     "note": "",
+     "owner": "",
+     "parts": [],
+     "priority": "low",
+     "proposed": false,
+     "setBy": "person",
+     "src": "",
+     "start": "2026-11-19",
+     "status": "todo",
+     "title": "A blog section",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": ""
+    }
+   },
+   {
+    "id": "t-demo-dry-run",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "assignedBy": "claude",
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "end": "2026-11-20",
+     "goal": "g-demo",
+     "note": "Before the partner sees it.",
+     "owner": "ari",
+     "parts": [],
+     "priority": "high",
+     "proposed": false,
+     "setBy": "person",
+     "src": "",
+     "start": "2026-11-19",
+     "status": "doing",
+     "title": "Run the demo once, end to end",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude",
+     "waitsOn": "",
+     "week": "2026-W47",
+     "what": ""
+    }
+   }
+  ],
+  "people": [
+   {
+    "id": "ari",
+    "version": 1,
+    "updatedAt": null,
+    "data": {
+     "github": "ari-dev",
+     "name": "Ari",
+     "order": 1,
+     "uid": "uid-ari-0000000000000000"
+    }
+   },
+   {
+    "id": "noor",
+    "version": 1,
+    "updatedAt": null,
+    "data": {
+     "github": "noor-k",
+     "name": "Noor",
+     "order": 2,
+     "uid": "uid-noor-000000000000000"
+    }
+   },
+   {
+    "id": "mika",
+    "version": 1,
+    "updatedAt": null,
+    "data": {
+     "github": "mika-s",
+     "name": "Mika",
+     "order": 3,
+     "uid": "uid-mika-000000000000000"
+    }
+   },
+   {
+    "id": "sam",
+    "version": 1,
+    "updatedAt": null,
+    "data": {
+     "github": "sam-w",
+     "name": "Sam",
+     "order": 4,
+     "uid": "uid-sam-0000000000000000"
+    }
+   },
+   {
+    "id": "jules",
+    "version": 1,
+    "updatedAt": null,
+    "data": {
+     "github": "jules-p",
+     "name": "Jules",
+     "order": 5,
+     "uid": "uid-jules-00000000000000"
+    }
+   }
+  ],
+  "goals": [
+   {
+    "id": "g-site",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "color": 1,
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "from": "",
+     "means": "Every page of the new site live, read well on a phone.",
+     "name": "The new website",
+     "order": 2,
+     "proposed": false,
+     "setBy": "person",
+     "to": "",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude"
+    }
+   },
+   {
+    "id": "g-design",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "color": 3,
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "from": "",
+     "means": "Type, colour and the parts every page is built from.",
+     "name": "Design system",
+     "order": 3,
+     "proposed": false,
+     "setBy": "person",
+     "to": "",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude"
+    }
+   },
+   {
+    "id": "g-demo",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "color": 2,
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "from": "",
+     "means": "A demo the partner's team can click through on their own.",
+     "name": "The partner demo",
+     "order": 1,
+     "proposed": false,
+     "setBy": "person",
+     "to": "",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude"
+    }
+   }
+  ],
+  "peals": [
+   {
+    "id": "p-send-sample-pages",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "title": "Send three finished pages",
+     "date": "2026-11-24",
+     "status": "open"
+    }
+   }
+  ],
+  "milestones": [
+   {
+    "id": "m-partner-demo",
+    "version": 1,
+    "updatedAt": "2026-11-18T09:30:00Z",
+    "data": {
+     "createdAt": "2026-11-17T17:00:00Z",
+     "createdBy": "claude",
+     "date": "2026-11-20",
+     "goal": "g-demo",
+     "proposed": false,
+     "setBy": "person",
+     "status": "open",
+     "title": "Partner demo",
+     "updatedAt": "2026-11-18T09:30:00Z",
+     "updatedBy": "claude"
+    }
+   }
+  ],
+  "weeks": [],
+  "meta": [
+   {
+    "id": "agent",
+    "version": 3,
+    "updatedAt": null,
+    "data": {
+     "lastPrCheck": "2026-11-18T12:12:07Z",
+     "mode": "daily",
+     "note": "Two pull requests merged since yesterday; the demo's accounts are under way.",
+     "planned": {
+      "2026-W47": "The site's pages, the design system's parts, and the demo's first run."
+     },
+     "ranAt": "2026-11-17T18:05:00Z",
+     "readNotes": [
+      "Notes of 17 November",
+      "Notes of 16 November",
+      "The call of 10 November"
+     ],
+     "scope": [],
+     "since": [
+      {
+       "at": "2026-11-17T15:10:00Z",
+       "kind": "merged",
+       "pr": 105,
+       "task": "t-nav-bar",
+       "title": "The navigation bar",
+       "url": "https://github.com/example-org/website/pull/105"
+      },
+      {
+       "at": "2026-11-17T16:40:00Z",
+       "kind": "merged",
+       "pr": 106,
+       "task": "t-contact-form",
+       "title": "The contact form",
+       "url": "https://github.com/example-org/website/pull/106"
+      }
+     ],
+     "unplanned": [
+      {
+       "author": "sam-w",
+       "mergedAt": "2026-11-17T11:00:00Z",
+       "pr": 103,
+       "title": "Fix the footer's contrast",
+       "url": "https://github.com/example-org/website/pull/103"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

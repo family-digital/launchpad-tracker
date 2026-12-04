@@ -1,0 +1,13 @@
+{
+  "name": "_blank",
+  "version": "0.1.0",
+  "description": "An empty template that shows the layout. Copy it to start your own.",
+  "seeds": {
+    "goals": 2,
+    "tasks": 3
+  },
+  "tracker_version": ">=0.2",
+  "playbook": "playbook.md",
+  "prompts": "prompts/",
+  "reference": "reference/"
+}

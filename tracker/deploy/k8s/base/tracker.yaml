@@ -1,0 +1,104 @@
+# The Tracker: its server and pages in one image, two pods so a deploy rolls
+# without a gap. Its settings are the overlay's `tracker-config` ConfigMap
+# (APP_URL, HOST_NAME, HOST_URL, HOST_PUBLIC_KEY); the database's password is
+# `tracker-secrets`, the same key Postgres takes. Each pod migrates at start,
+# under a lock, so the second waits for the first.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tracker
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app.kubernetes.io/name: tracker }
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: tracker }
+    spec:
+      # The Tracker never calls the Kubernetes API (no client, no ServiceAccount use), so it carries no token for it.
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: tracker
+          image: launchpad-tracker:latest # the overlay names a release (its images: entry)
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef: { name: tracker-config }
+          env:
+            # TLS to Postgres, checked: sslmode=verify-full, the server's certificate against this namespace's CA
+            # (the pod is given its certificate alone, never the server's key) and its name against tracker-postgres.
+            # Every script run in the pod reads the same URL.
+            - name: DATABASE_URL
+              value: postgres://tracker@tracker-postgres:5432/tracker?sslmode=verify-full&sslrootcert=/etc/tracker-postgres-ca/ca.crt
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: { name: tracker-secrets, key: POSTGRES_PASSWORD }
+            # The project's Slack channel, where alerts go; left out of the Secret, they're shown on the page only.
+            - name: SLACK_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef: { name: tracker-secrets, key: SLACK_WEBHOOK_URL, optional: true }
+            # Our team's Google sign-in and the mail for invites: left out of the Secret, there is none.
+            - name: GOOGLE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: { name: tracker-secrets, key: GOOGLE_CLIENT_SECRET, optional: true }
+            - name: SMTP_URL
+              valueFrom:
+                secretKeyRef: { name: tracker-secrets, key: SMTP_URL, optional: true }
+            # An AWS key, where the Secret has one, for what this Tracker calls on AWS;
+            # without one the SDK finds what the cluster gives the pod, if anything.
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef: { name: tracker-secrets, key: AWS_ACCESS_KEY_ID, optional: true }
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef: { name: tracker-secrets, key: AWS_SECRET_ACCESS_KEY, optional: true }
+            - name: AWS_REGION
+              valueFrom:
+                secretKeyRef: { name: tracker-secrets, key: AWS_REGION, optional: true }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          # A first start waits for its new Postgres (pulled, made, then migrated): up to five
+          # minutes before liveness counts, which otherwise killed it at 50 seconds (exit 137).
+          startupProbe:
+            httpGet: { path: /healthz, port: 3000 }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /healthz, port: 3000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: 3000 }
+            periodSeconds: 10
+          # Requests sized to measured use: a web pod used about 1m of CPU and held 69Mi at its start, 40-47Mi after.
+          # CPU has no limit, so a pod takes what's idle; memory stays limited.
+          resources:
+            requests: { cpu: 10m, memory: 96Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - name: postgres-ca
+              mountPath: /etc/tracker-postgres-ca
+              readOnly: true
+      volumes:
+        - name: postgres-ca
+          secret:
+            secretName: tracker-postgres-tls
+            items:
+              - { key: ca.crt, path: ca.crt }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tracker
+spec:
+  selector: { app.kubernetes.io/name: tracker }
+  ports:
+    - port: 80
+      targetPort: 3000

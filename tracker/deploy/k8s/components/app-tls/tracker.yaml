@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tracker
+spec:
+  template:
+    spec:
+      securityContext:
+        # Its TLS key's file is root's and readable by this group alone (0440).
+        fsGroup: 1000
+      containers:
+        - name: tracker
+          ports:
+            - { name: https, containerPort: 3443 }
+          env:
+            - { name: TLS_CERT_FILE, value: /etc/tracker-tls/tls.crt }
+            - { name: TLS_KEY_FILE, value: /etc/tracker-tls/tls.key }
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          volumeMounts:
+            - name: app-tls
+              mountPath: /etc/tracker-tls
+              readOnly: true
+      volumes:
+        - name: app-tls
+          secret:
+            secretName: tracker-app-tls
+            defaultMode: 0440
+            items:
+              - { key: tls.crt, path: tls.crt }
+              - { key: tls.key, path: tls.key }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tracker
+spec:
+  ports:
+    - { name: http, port: 80 }
+    - { name: https, port: 443, targetPort: https }

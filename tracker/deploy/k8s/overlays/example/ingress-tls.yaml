@@ -1,0 +1,26 @@
+# The Tracker's address, over HTTPS alone. cert-manager (installed in the
+# cluster) issues its certificate through the same ingress; the host's DNS record
+# points at the cluster first.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tracker
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  tls:
+    - hosts:
+        - tracker.example.com # change
+      secretName: tracker-tls
+  rules:
+    - host: tracker.example.com # change
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: tracker
+                port:
+                  number: 80

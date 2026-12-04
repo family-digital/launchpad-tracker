@@ -1,0 +1,23 @@
+# The Postgres the tests use on a developer's machine, on a port of its own
+# (55432) so it runs beside any other. Its data is in memory: each suite makes,
+# migrates and drops a database of its own on it.
+#
+#   docker compose -f deploy/compose.test.yml up -d
+name: tracker-test
+
+services:
+  postgres:
+    image: postgres:18-alpine@sha256:ff64c9e3bdf8e2120107d3559de8db314e8305f7e38c5105903c6295876738ff
+    environment:
+      POSTGRES_USER: tracker
+      POSTGRES_PASSWORD: tracker
+      POSTGRES_DB: tracker
+    ports:
+      - 127.0.0.1:55432:5432
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "tracker"]
+      interval: 2s
+      timeout: 3s
+      retries: 20

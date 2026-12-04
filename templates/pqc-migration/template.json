@@ -1,0 +1,13 @@
+{
+  "name": "pqc-migration",
+  "version": "0.1.0",
+  "description": "Move a system's public-key cryptography to the NIST post-quantum standards, highest risk first, with your own agent or by hand.",
+  "seeds": {
+    "goals": 9,
+    "tasks": 24
+  },
+  "tracker_version": ">=0.2",
+  "playbook": "playbook.md",
+  "prompts": "prompts/",
+  "reference": "recommendations/"
+}

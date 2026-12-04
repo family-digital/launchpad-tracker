@@ -1,0 +1,251 @@
+# Decisions
+
+Each entry: what was decided, why, and whether it can be reversed. Newest last. The Tracker
+application's own rules are described in [tracker/README.md](tracker/README.md),
+[tracker/CLAUDE.md](tracker/CLAUDE.md) and [tracker/docs/API.md](tracker/docs/API.md).
+
+## 2026-12-03
+
+### Tooling: uv with hashed lock files, Actions pinned by commit SHA
+- **What:** Python tools use uv; `uv.lock` pins every package with its hash and CI installs with
+  `--locked`. Every GitHub Action is pinned to a full commit SHA with the version in a comment.
+  Dependabot proposes updates for both. The build backend (`hatchling>=1.33.0`) is fetched at
+  build time and is not pinned by hash; the runtime dependencies are.
+- **Why:** A post-quantum migration kit should practise the supply-chain rule it recommends: pin by
+  hash, because a hash holds even if a signature scheme falls.
+- **Reversible:** Yes.
+
+### The leak check: pattern rules, account ids in context, phrases as whole tokens
+- **What:** `tools/leak_check.py` checks every file's path and text, and commit messages when
+  asked, for cloud account ids in context (in an ARN, after "account"/"owner", after `--profile`,
+  in an `amazonaws.com` host name or path; the ids cloud documentation uses in examples,
+  `123456789012`, `111122223333` and `444455556666`, are allowed), home-directory paths, email
+  addresses outside the reserved example domains, public IPv4 addresses and cloud resource ids.
+  It takes files or directories (through git in a repository, otherwise by walking the directory
+  and skipping `.git`, `node_modules`, virtual environments and caches). A line holding
+  `leak-check: allow-pattern` is exempt from the pattern rules, never from private terms. SSH
+  algorithm names in OpenSSH's namespace (`name@openssh.com`) and the `git@host` user of SSH
+  remotes are not email addresses.
+- **Why:** A bare twelve-digit match hits timestamps, ids and digests; matching in context keeps
+  the check strict where account ids actually appear. Some code must hold strings that only look
+  like an address (an OID with four parts, a cloud metadata address the broker refuses), and the
+  marker is visible in review.
+- **Reversible:** Yes.
+
+### Two Python projects: the root, and `secret-broker/` on its own
+- **What:** The root `pyproject.toml` holds the leak check, the template tools and their tests
+  (and, since 2026-12-04, the Tracker's command line). `secret-broker/` has its own
+  `pyproject.toml` and lock file.
+- **Why:** The broker is something people install and run with its own dependencies; keeping it
+  apart keeps its dependency set small and its tests independent.
+- **Reversible:** Yes.
+
+### secret-broker: the standard library sends the request, to a checked and pinned address
+- **What:** The broker resolves a host once, refuses if any address is private, loopback,
+  link-local, a metadata service or otherwise not public (unless the policy's `allow_private`
+  names it; a metadata address only by exact address), and connects to a checked address with
+  `http.client` while keeping the host name for TLS and the Host header. Redirects are followed by
+  hand, each hop checked the same way.
+- **Why:** An HTTP client library that resolves names itself cannot promise that the address it
+  connects to is the one that was checked (DNS rebinding), and its automatic redirects would carry
+  credentials to hosts the policy did not name.
+- **Reversible:** Yes.
+
+### secret-broker: every answer is checked for every stored value
+- **What:** `http_request` redacts every value the policy names from every answer, whatever host
+  answers, in the encodings a value can come back in (as sent, case-changed, HTML-escaped,
+  UTF-16, ISO-8859-1, Go-style JSON escapes, and the bytes a base64 or hex value decodes to), and
+  redacts header values and the reason phrase as the bytes that came. It withholds a body that is
+  compressed by any `Content-Encoding` header or token, by a `Transfer-Encoding` other than
+  chunked, or as a compressed file. A refused redirect does not repeat the host. `;` is refused in
+  a query parameter that holds a secret; IPv4-compatible and site-local IPv6 addresses are
+  private; `generate_secret` runs under a lock; the HTTP transport refuses non-HTTP connections;
+  `__secret_broker` names are reserved. `secret-broker/tests/test_attacks.py` holds a test for
+  each.
+- **Why:** Otherwise an agent could write a value to one host and read it back from another, or
+  receive a value or a compressed copy of it by another path.
+- **Cost:** Each request reads every secret from its store (one Secrets Manager call per secret
+  with the `aws` store), and a secret that cannot be read stops every request until it can.
+- **Reversible:** Yes, at the cost of the gaps.
+
+### secret-broker: no tool enters or reads a value; `generate_secret` only for declared names
+- **What:** Values are set with `secret-broker set` (hidden prompt or stdin). `generate_secret`
+  works only for a name the policy declares with `allow_generate = true` and that has no value
+  yet; it never replaces a value.
+- **Why:** A value typed into a conversation has already reached the model's provider and the
+  harness. Letting the agent replace values would let it rotate a credential out from under the
+  people who depend on it.
+- **Reversible:** Yes.
+
+### secret-broker: one bearer token for the HTTP transport, stored as a hash
+- **What:** `secret-broker token new` prints a token once and keeps its SHA-256; the HTTP
+  transport refuses requests without it before they reach MCP. It listens on loopback by default
+  and refuses any other address without TLS.
+- **Why:** Simplest safe default for one person or one group of callers. Per-caller tokens and
+  per-caller policies are described in `secret-broker/docs/hosting.md` as the next step.
+- **Reversible:** Yes.
+
+### secret-broker: the encrypted file store derives its key with scrypt, or keeps a random key in the keychain
+- **What:** AES-256-GCM per value, the value's name as associated data; the key from a passphrase
+  file through scrypt (n = 2^17, r = 8, p = 1 by default), or a random 32-byte key in the OS
+  keychain. No passphrase from an environment variable.
+- **Why:** scrypt is in Python's standard library (Argon2id would add a dependency). Environment
+  variables end up in harness configuration files, which is what the broker is meant to avoid.
+- **Reversible:** Yes; the file records its key derivation, so another can be added.
+
+### A template's plan is a queue file with a `goals` list
+- **What:** `templates/<name>/plan.json` has the shape the Tracker's `push` imports (`items`, each
+  with `id`, `status`, `what`, `capabilities`, `done_check`, optional `needs`, `plan_items`,
+  `planning`, `result`, `waits_on`, other keys kept with the task), plus a top-level `goals` list
+  (`name`, optional `means`, `from`, `to`) that `push` creates before the items when no live goal
+  has that name. `plan_items: ["<goal> / <task>"]` places a task in its goal. The post-quantum
+  template's `inventory_to_tasks.py` writes the same shape, using the same wave goal names.
+  `templates/plan.schema.json` and `tools/check_template.py` check it, including the Tracker's
+  rules: a non-empty `done_check` for `ready` items, unique ids, `needs` that exist, a title
+  (`<id>: <first sentence>`) of at most 300 characters.
+- **Why:** One format for a template's starting plan and for tasks generated from findings.
+- **Reversible:** Yes, while no Tracker depends on it.
+
+### The post-quantum template keeps its reference pages in `recommendations/`
+- **What:** The generic layout calls the folder `reference/`; this template names it
+  `recommendations/` and says so in `template.json` (`"reference": "recommendations/"`).
+- **Why:** The pages make recommendations, and the name is what readers look for.
+- **Reversible:** Yes, with the links that point into it.
+
+### Three kinds of urgency on every recommendation page
+- **What:** Each page says which of "record now, decrypt later", "forgery" or "hygiene" applies,
+  and the index orders the work: inventory, wave-0 changes, key exchange at the edge, key exchange
+  inside, long-lived encrypted data, signatures, rotation, vendor-controlled items, hygiene.
+- **Why:** Key exchange and long-lived encryption are exposed today to recording; signatures are
+  exposed only once a break exists but take longest to replace. Readers need both the order and
+  the reason.
+- **Reversible:** Yes.
+
+### Facts on the pages are dated and sourced, and re-checked monthly
+- **What:** Every version or vendor fact carries "verified <date>, <URL>" or "unverified"; a link
+  check of every cited address ran before the pages were committed, and the `vendor-watch` prompt
+  re-checks the facts monthly. Measurements (registry handshakes, sizes, speeds) say where and how
+  they were made.
+- **Why:** Post-quantum support changes month by month; a page without dates misleads quietly.
+- **Reversible:** Yes.
+
+### Automatic rotation dependencies cover key-exchange findings only
+- **What:** `inventory_to_tasks.py` makes a rotation wait for every open tier-3 (key exchange)
+  finding of the same system, plus the finding's own `needs`; it does not make it wait for
+  unrelated findings of that system (for example a token format change).
+- **Why:** A secret is exposed by the channels it crosses, not by every other change to the system;
+  waiting on all of them would block rotations for months for no gain.
+- **Reversible:** Yes.
+
+### Advice corrected on a second read of the recommendations
+- **What:** Every page, the playbook and the prompts were read again and their facts checked
+  against primary sources on 2026-12-03. Changes that alter advice, not only wording:
+  - Rosenpass is no longer suggested for WireGuard: its release builds on liboqs with round-3
+    Kyber and Classic McEliece, and the template recommends only mainstream libraries.
+  - The SSH client fix uses `KexAlgorithms ^...`, which moves the hybrids first and keeps the
+    fallbacks; a plain list replaces the whole default list.
+  - strongSwan rollouts use `keX_none` until both peers negotiate ML-KEM; an additional key
+    exchange that only one side requires stops the tunnel.
+  - `client_secret_jwt` is offered as an option with its cost stated (the provider stores a
+    secret that can sign as you), and the switch keeps the old key until the new one works.
+  - Hybrid encryption uses HPKE with a hybrid KEM, or X-Wing, from a library; the playbook and the
+    own-protocols prompt do not suggest combining ML-KEM and X25519 by hand.
+  - Rotation keeps an overlap and revokes the old value last, stated as the one step that cannot
+    be undone.
+- **Why:** Each of these was outdated, unsafe if followed literally, or contradicted another page.
+- **Reversible:** Yes.
+
+### The licence is MIT with the Commons Clause; the licensor is Family Digital Foundation
+- **What:** `LICENSE` holds the Commons Clause License Condition v1.0 over the MIT License, with
+  Family Digital Foundation as copyright holder and Licensor. The README says in plain words what
+  it allows and who publishes the project; `SECURITY.md` names the foundation's published security
+  mailbox beside GitHub's private reporting; the packages name the foundation as author.
+- **Why:** The closest thing to MIT that keeps others from selling a product or service whose value
+  comes substantially from this software. MIT has no patent clause, and the Commons Clause removes
+  the right to sell. A licence needs a real licensor to be enforceable and to say who may
+  relicense.
+- **Limits:** It forbids selling, not building: a product given away free is not covered. Silence
+  on patents is not an express refusal of one. It is source-available, not open source, and the
+  repository says so.
+- **Reversible:** For later versions, yes; copies already taken keep the terms they were taken
+  under.
+
+### Contributions take the repository's licence
+- **What:** `CONTRIBUTING.md` says contributions are accepted under the repository's licence (MIT
+  with the Commons Clause), citing GitHub's Terms of Service, section D.6. `SECURITY.md` names
+  `main` as the supported version.
+- **Why:** Contributors need to know what licence they contribute under; "inbound = outbound" is
+  GitHub's default and needs no separate agreement.
+- **Reversible:** Yes.
+
+## 2026-12-04
+
+### The Tracker application and its command line are in this repository
+- **What:** `tracker/` is the Tracker application: its server (Node 24, Postgres 18), its pages
+  (React), its MCP endpoint, its browser flows, its done state and its deploy files (an image,
+  Docker Compose, Kubernetes). It shows four views: Overall, Current week, Scope and Engineering.
+  It loads a module from a `modules/` folder when one is there; none ships here. `src/launchpad_tracker/`
+  is the session command line, packaged at the root as `launchpad-tracker` (hatchling,
+  `launchpad-tracker = "launchpad_tracker.cli:main"`), with its tests in `tests/`.
+- **Why:** One repository for the product, its templates and the checks that hold them together:
+  the done state pushes this repository's own templates into a plain install.
+- **Reversible:** Yes.
+
+### The Tracker's checks run on every pull request
+- **What:** `.github/workflows/tracker.yml` runs, against a Postgres 18 service pinned by digest
+  and on Node 24, the Tracker's typecheck, its pages' tests, its unit and integration tests with
+  their coverage floor, its build, its browser flows, the done state of a plain install, and its
+  image run through Docker Compose with a smoke test that signs in (Ed25519 and ML-DSA-65 host
+  keys). No path filter, so a ruleset can require each job of every pull request. `ci.yml` also
+  builds the command line as a wheel, installs it alone and runs it as `launchpad-tracker`.
+  Dependabot also proposes updates for the Tracker's npm packages and base images.
+- **Why:** What the README tells a stranger to run is what CI runs.
+- **Reversible:** Yes.
+
+### A template's links are relative to its folder, and `push` is given the folder
+- **What:** A template names no address of its own: `template.json` has no `source`, and each
+  item that names a `reference` page carries that same path as its `url`, relative to the
+  template's folder. `launchpad-tracker push plan.json --base-url <the folder's address>` (or
+  `TEMPLATE_BASE_URL`) reads each relative link against the folder; without one, a relative link
+  is kept with the task's data but not linked. `plan.schema.json` takes an http or https address,
+  or a path with no scheme that is not from the root and not a fragment alone;
+  `tools/check_template.py` checks that a relative `url` names a file of the template and is the
+  item's `reference`, and reports a leftover `source`. `inventory_to_tasks.py` writes relative
+  links and no longer takes `--source`. This replaces "tasks link to their reference page through
+  `url`, built from the template's `source`". The done state's copies of the two plans
+  (`tracker/e2e/fixtures/templates/`) are the templates' own, byte for byte, and a test holds them
+  so.
+- **Why:** A full address named a publisher and pointed every copy, kept anywhere, back at one
+  place.
+- **Reversible:** Yes.
+
+### The leak check comes with no term list
+- **What:** `tools/leak_check.py` reads private terms only from salted SHA-256 hash files a user
+  names (`--terms FILE`, repeatable, or `LEAK_TERMS`, paths joined by the system's path
+  separator), made with `python3 tools/leak_check.py hash TERMS_FILE` and kept outside the
+  repository they check. Without one, every other rule runs and the tool says that no private
+  terms were given. No hash file of terms is in the repository, and a test holds that. CI and the
+  pre-commit hook run the pattern rules alone, or the terms of a list a maintainer names with
+  `LEAK_TERMS`. The licensor's legal name, its website's domain (only as a whole host name, not a
+  subdomain) and its published security mailbox are allowed even where a word of them is on a
+  list, and so are GitHub's two service mailboxes (its support and no-reply addresses at
+  `github.com`), which Dependabot writes in commit trailers.
+- **Why:** A salted hash hides nothing when the salt is in the same file: hashing a dictionary of
+  names, company names and short strings with it finds the terms of a list of short names. A
+  published hash file publishes the very names it exists to keep out.
+- **Reversible:** Yes, by keeping a list as a CI secret written to a file at run time; never by
+  committing one.
+
+### A template names the Tracker it needs as `>=0.2`
+- **What:** Each template's `tracker_version` is `>=0.2`, the Tracker's version in
+  `tracker/package.json` (0.2.0); it was `>=1.0`, a version that does not exist yet.
+- **Why:** A template must be usable with the Tracker in this repository.
+- **Reversible:** Yes, when a template needs something a later Tracker adds.
+
+### The command line's wheel is built by hash
+- **What:** CI builds the wheel with `uv build --build-constraints tools/requirements-build.txt
+  --require-hashes` (hatchling and what it needs, each pinned by hash) and installs it with
+  `--no-deps`, since it needs no package. Remake the file with
+  `uv pip compile --generate-hashes --universal`, as its header says.
+- **Why:** Nothing CI runs is fetched by a name that can move.
+- **Reversible:** Yes.

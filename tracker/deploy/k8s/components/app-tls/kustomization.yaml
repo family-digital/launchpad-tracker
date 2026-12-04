@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+# The app's own TLS, the first of three steps that move the ingress's link to the pods from plain HTTP to TLS (post-
+# quantum wave 2). It needs a release that has server/tls.js (v0.5.19 or later).
+#   1. this component: cert-manager makes the app's certificate (tracker-app-tls, from the namespace's CA) and the
+#      ServersTransport the ingress will check it with; the app serves TLS on 3443 (https) beside plain HTTP on 3000;
+#      the Service gains its https port. The ingress still uses plain HTTP. The pods roll once.
+#   2. the ingress moves to the https port, checking the certificate (no pod restart);
+#   3. plain HTTP closed and all of it folded into the base (the pods roll once more).
+# A pod's stop waits 5 s first, so the ingress has stopped sending to it before it closes (a roll drops no request).
+resources:
+  - app-tls.yaml
+patches:
+  - path: tracker.yaml

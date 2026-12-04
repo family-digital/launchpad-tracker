@@ -1,0 +1,60 @@
+{
+  "goals": [
+    {
+      "name": "Know where we stand",
+      "means": "Replace this: what reaching the first goal means, in a sentence or two."
+    },
+    {
+      "name": "Make the change",
+      "means": "Replace this: what reaching the second goal means."
+    }
+  ],
+  "items": [
+    {
+      "id": "blank-01",
+      "status": "ready",
+      "what": "Replace this with the first task, in one sentence. Then say why it matters and what to look at.",
+      "capabilities": [
+        "none"
+      ],
+      "done_check": "Replace this with a command, or a short check, that says the task is finished.",
+      "needs": [],
+      "plan_items": [
+        "Know where we stand / First task"
+      ],
+      "reference": "reference/example.md",
+      "url": "reference/example.md"
+    },
+    {
+      "id": "blank-02",
+      "status": "ready",
+      "what": "Replace this with a task that needs the first one done.",
+      "capabilities": [
+        "repo-write"
+      ],
+      "done_check": "Replace this with its check.",
+      "needs": [
+        "blank-01"
+      ],
+      "plan_items": [
+        "Make the change / Second task"
+      ]
+    },
+    {
+      "id": "blank-03",
+      "status": "ready",
+      "what": "Plan the rest: read what the first tasks found and add an item for each piece of work, each with its own done check.",
+      "capabilities": [
+        "none"
+      ],
+      "done_check": "Every piece of work found is an item in plan.json with a done check, and tools/check_template.py passes.",
+      "needs": [
+        "blank-01"
+      ],
+      "planning": true,
+      "plan_items": [
+        "Make the change / Plan the rest"
+      ]
+    }
+  ]
+}

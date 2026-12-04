@@ -1,0 +1,51 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# One customer's Tracker: copy this folder (deploy/k8s/overlays/<customer>),
+# change what is marked, make its Secret once, then apply it:
+#
+#   kubectl create namespace tracker-example
+#   kubectl -n tracker-example create secret generic tracker-secrets \
+#     --from-literal=POSTGRES_PASSWORD="$(openssl rand -hex 24)" \
+#     --from-literal=SLACK_WEBHOOK_URL="https://hooks.slack.com/services/…" \  # the project's channel; leave it out for none
+#     --from-literal=GOOGLE_CLIENT_SECRET="…" \   # the team's OAuth client's; leave it out for no Google
+#     --from-literal=SMTP_URL="smtps://<SMTP user>:<password>@smtp.example.com:465"   # leave it out for no mail
+#   kubectl apply -k deploy/k8s/overlays/example
+#
+# The Secret is made once, by hand, so re-applying this never changes it.
+namespace: tracker-example # change: one namespace per Tracker
+resources:
+  - ../../base
+
+images:
+  - name: launchpad-tracker
+    newName: registry.example.com/launchpad-tracker # change: where your copy of the image is
+    newTag: v0.2.0 # change: the release to run
+
+configMapGenerator:
+  - name: tracker-config
+    literals:
+      - APP_URL=https://tracker.example.com # change: where people reach it
+      # The host app whose signed link opens the Tracker: HOST_NAME, HOST_URL and HOST_PUBLIC_KEY, all three or none
+      # (none: people sign in on the Tracker's own page alone).
+      - HOST_NAME=Example # change: the host app's name
+      - HOST_URL=https://app.example.com # change: where a signed-out person goes to open it again
+      - HOST_SIGNS_IN=yes # no when HOST_URL is only the project's home (a repository), not an app whose Tracker link signs people in
+      # The team guide: a Help link for staff alone (empty: the one the image was built with, if any; off: none),
+      # and on the sign-in pages too only where no client signs in (an internal Tracker's: yes).
+      - HELP_URL=
+      - HELP_ON_SIGN_IN=no
+      - HOST_PUBLIC_KEY= # change: the one line npm run keys prints as HOST_PUBLIC_KEY
+      - ALERT_HOUR=13 # the hour (UTC) each day's alerts are swept and sent to the project's Slack channel
+      # The team's own Google sign-in: its OAuth client (the secret in tracker-secrets), with this Tracker's
+      # redirect URI, APP_URL + /sign-in/google/callback, added to it. Empty: no Google here.
+      - GOOGLE_CLIENT_ID= # change: the OAuth client's id
+      - GOOGLE_DOMAINS= # change: the team's Workspace domains, comma-separated
+      - GOOGLE_ADMINS= # optional, best left empty: roles are set in People; any of the team's emails named here is raised to admin on each Google sign-in, never lowered
+      # Mail for invites and sign-in links (SMTP_URL in tracker-secrets). Empty: an admin sends the links by hand.
+      - MAIL_FROM= # change: Tracker <tracker@a domain your mail service sends for>
+      # Engineering: the project whose collector batches this Tracker takes (empty: it takes none), and whose people
+      # are staff, who alone see it.
+      - ENG_PROJECT= # change: the project's id (website)
+
+patches:
+  - path: ingress-tls.yaml

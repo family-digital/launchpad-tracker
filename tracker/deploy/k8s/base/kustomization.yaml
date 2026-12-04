@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# One Tracker in a cluster: the app, its own Postgres (over TLS; cert-manager makes its
+# certificate), and the way in.
+# Not deployable on its own: an overlay names the namespace, the address, the
+# host app and the image (overlays/example is one to copy). Everything here is
+# named tracker-*, so it can live beside a customer's own app.
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: tracker
+    includeSelectors: false
+resources:
+  - postgres.yaml
+  - tracker.yaml
+  - ingress.yaml
+  - network-policy.yaml
+configMapGenerator:
+  # Postgres's access rules (pg_hba.conf), under a stable name, so a change never restarts Postgres: the file in
+  # its pod follows the ConfigMap, and its readiness probe has it read them again (postgres.yaml).
+  - name: tracker-postgres-hba
+    files:
+      - pg_hba.conf
+    options:
+      disableNameSuffixHash: true

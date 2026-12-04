@@ -1,0 +1,33 @@
+# The app's certificate, for the name the ingress checks (tracker), from this namespace's own CA (base/postgres.yaml's,
+# named for its first use). 90 days, renewed 30 days before on a new key; the app reads it again with no restart.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: tracker-app-tls
+spec:
+  secretName: tracker-app-tls
+  dnsNames:
+    - tracker
+  duration: 2160h
+  renewBefore: 720h
+  usages:
+    - server auth
+    - digital signature
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    name: tracker-postgres-ca
+    kind: Issuer
+---
+# How the ingress (Traefik) will reach the pods: TLS, their certificate checked against this namespace's CA and its
+# name against tracker. Traefik's Go client offers X25519MLKEM768, the one group the app agrees. Unused until step 2.
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: tracker
+spec:
+  serverName: tracker
+  rootCAs:
+    - secret: tracker-app-tls

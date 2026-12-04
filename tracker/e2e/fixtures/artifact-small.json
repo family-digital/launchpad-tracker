@@ -1,0 +1,106 @@
+{
+ "takenAt": "2026-11-18T12:13:00Z",
+ "mode": "daily",
+ "collections": {
+  "people": [
+   {
+    "id": "lena",
+    "version": 1,
+    "updatedAt": "2026-11-18T12:00:00Z",
+    "data": {
+     "name": "Lena",
+     "order": 1
+    }
+   },
+   {
+    "id": "omar",
+    "version": 1,
+    "updatedAt": "2026-11-18T12:00:00Z",
+    "data": {
+     "name": "Omar",
+     "order": 2
+    }
+   }
+  ],
+  "goals": [
+   {
+    "id": "g-first",
+    "version": 1,
+    "updatedAt": "2026-11-18T12:00:00Z",
+    "data": {
+     "name": "The first stretch",
+     "color": 2,
+     "order": 1
+    }
+   },
+   {
+    "id": "g-later",
+    "version": 1,
+    "updatedAt": "2026-11-18T12:00:00Z",
+    "data": {
+     "name": "Later work",
+     "color": 5,
+     "order": 2
+    }
+   }
+  ],
+  "tasks": [
+   {
+    "id": "t-lena-first",
+    "version": 1,
+    "updatedAt": "2026-11-18T12:00:00Z",
+    "data": {
+     "title": "Lena's first task",
+     "goal": "g-first",
+     "owner": "lena",
+     "status": "doing",
+     "start": "2026-11-16",
+     "end": "2026-11-27",
+     "setBy": "person",
+     "proposed": false
+    }
+   },
+   {
+    "id": "t-omar-later",
+    "version": 1,
+    "updatedAt": "2026-11-18T12:00:00Z",
+    "data": {
+     "title": "Omar's task for later",
+     "goal": "g-later",
+     "owner": "omar",
+     "status": "todo",
+     "start": "2026-11-30",
+     "end": "2026-12-04",
+     "setBy": "person",
+     "proposed": false
+    }
+   },
+   {
+    "id": "t-no-owner",
+    "version": 1,
+    "updatedAt": "2026-11-18T12:00:00Z",
+    "data": {
+     "title": "A task no one owns yet",
+     "goal": "g-first",
+     "status": "todo",
+     "setBy": "agent",
+     "proposed": false
+    }
+   }
+  ],
+  "milestones": [
+   {
+    "id": "m-demo-day",
+    "version": 1,
+    "updatedAt": "2026-11-18T12:00:00Z",
+    "data": {
+     "title": "Demo day",
+     "date": "2026-12-01",
+     "status": "open"
+    }
+   }
+  ],
+  "weeks": [],
+  "meta": []
+ }
+}

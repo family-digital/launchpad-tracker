@@ -1,0 +1,48 @@
+{
+  "name": "launchpad-tracker",
+  "version": "0.2.0",
+  "private": true,
+  "description": "The Tracker: a project's goals, tasks, dates and what it waits on, as a service of its own with its own database, deployed beside a customer's app and opened from it",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --env-file-if-exists=.env --watch server/index.js",
+    "dev:web": "vite --config web/vite.config.ts",
+    "build": "vite build --config web/vite.config.ts",
+    "typecheck": "tsc -p web/tsconfig.json --noEmit",
+    "test": "c8 --all --include=server --reporter=text-summary --reporter=json-summary --reports-dir=coverage/unit node --test tests/*.test.js",
+    "test:web": "node --test web/src/lib/*.test.ts",
+    "test:integration": "c8 --all --include=server --reporter=text-summary --reporter=json-summary --reports-dir=coverage/integration node --test --test-concurrency=1 tests/integration/*.test.js",
+    "test:coverage": "c8 --all --include=server --exclude=server/index.js --reporter=text-summary --check-coverage --lines 99 --branches 95 node --test --test-concurrency=1 tests/*.test.js tests/integration/*.test.js",
+    "test:e2e": "E2E_STANDINS=1 playwright test --config e2e/playwright.config.js",
+    "test:done-state": "playwright test --config e2e/plain/playwright.config.js",
+    "smoke": "node scripts/smoke.js",
+    "keys": "node scripts/keys.js",
+    "sign-in-link": "node --env-file-if-exists=.env scripts/sign-in-link.js",
+    "tracker:import": "node --env-file-if-exists=.env scripts/tracker-import.js",
+    "plan:export": "node scripts/plan-export.js"
+  },
+  "dependencies": {
+    "express": "5.3.0",
+    "nodemailer": "10.6.0",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.65.1",
+    "@tanstack/react-query": "5.108.1",
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "c8": "12.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "smol-toml": "1.9.1",
+    "typescript": "6.0.3",
+    "vite": "8.3.8"
+  }
+}

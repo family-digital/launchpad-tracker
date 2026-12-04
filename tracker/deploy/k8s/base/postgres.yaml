@@ -1,0 +1,172 @@
+# The Tracker's own Postgres: one pod, its data on a volume of its own. Its
+# password is `tracker-secrets`' POSTGRES_PASSWORD, which the overlay's README
+# says how to make; nothing here holds one.
+#
+# Reached over TLS alone: TLS 1.3, and the hybrid post-quantum X25519MLKEM768 alone
+# (PostgreSQL 18's ssl_groups), so a client that offers no hybrid is refused, never
+# served classically. Its certificate and key are tracker-postgres-tls, which
+# cert-manager makes from this namespace's own CA (below); its access rules are
+# tracker-postgres-hba (pg_hba.conf beside this file). The key's file is root's and
+# readable by the postgres group alone (0640, the pod's fsGroup), which PostgreSQL
+# accepts for a key it doesn't own.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: tracker-postgres
+spec:
+  serviceName: tracker-postgres
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: tracker-postgres }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: tracker-postgres }
+    spec:
+      # Postgres never calls the Kubernetes API, so it carries no token for it.
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 70
+      containers:
+        - name: postgres
+          image: postgres:18-alpine@sha256:ff64c9e3bdf8e2120107d3559de8db314e8305f7e38c5105903c6295876738ff
+          # A small pod, not the big box Postgres assumes: JIT off, and a cache size it has. Then TLS.
+          args:
+            - -c
+            - jit=off
+            - -c
+            - effective_cache_size=128MB
+            - -c
+            - ssl=on
+            - -c
+            - ssl_cert_file=/etc/tracker-postgres/tls/tls.crt
+            - -c
+            - ssl_key_file=/etc/tracker-postgres/tls/tls.key
+            - -c
+            - ssl_min_protocol_version=TLSv1.3
+            - -c
+            - ssl_groups=X25519MLKEM768
+            - -c
+            - hba_file=/etc/tracker-postgres/hba/pg_hba.conf
+          env:
+            - { name: POSTGRES_USER, value: tracker }
+            - { name: POSTGRES_DB, value: tracker }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: tracker-secrets, key: POSTGRES_PASSWORD }
+          ports:
+            - containerPort: 5432
+          # Ready when it answers on its socket. Then, when cert-manager has renewed the certificate or the access
+          # rules have changed since Postgres last read its files, it reads them again (pg_reload_conf: no restart,
+          # no connection dropped). A reload that can't run leaves readiness to pg_isready alone.
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - >-
+                  pg_isready -U tracker -q || exit 1;
+                  psql -U tracker -d tracker -XAtqc "SELECT pg_reload_conf() WHERE pg_conf_load_time() < greatest((pg_stat_file('/etc/tracker-postgres/tls/tls.crt')).modification, (pg_stat_file('/etc/tracker-postgres/hba/pg_hba.conf')).modification)" >/dev/null 2>&1;
+                  exit 0
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 3
+          # Requests sized to measured use: about 5m of CPU, most of it the readiness probe, and up to 77Mi
+          # held while its Tracker was busy (more of the shared buffers in use as it works). Memory stays
+          # limited.
+          resources:
+            requests: { cpu: 15m, memory: 112Mi }
+            limits: { memory: 256Mi }
+          # In this order, as the pods running now have them (a change of order alone would restart Postgres).
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/tracker-postgres/tls
+              readOnly: true
+            - name: hba
+              mountPath: /etc/tracker-postgres/hba
+              readOnly: true
+            - name: data
+              mountPath: /var/lib/postgresql
+      volumes:
+        - name: tls
+          secret:
+            secretName: tracker-postgres-tls
+            defaultMode: 0640
+            items:
+              - { key: tls.crt, path: tls.crt }
+              - { key: tls.key, path: tls.key }
+        - name: hba
+          configMap:
+            name: tracker-postgres-hba
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests: { storage: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tracker-postgres
+spec:
+  selector: { app.kubernetes.io/name: tracker-postgres }
+  ports:
+    - port: 5432
+---
+# The namespace's own CA and the Postgres server's certificate, made and renewed by cert-manager: a self-signed
+# issuer makes the CA once (its key never rotates, so a server certificate renewed later still verifies against
+# the CA the app already has), the CA issues the server's certificate for the Service's name, tracker-postgres.
+# Each key is made in the cluster and kept in its Secret; the app is given the CA's certificate alone.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: tracker-postgres-selfsigned
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: tracker-postgres-ca
+spec:
+  isCA: true
+  commonName: tracker-postgres-ca
+  secretName: tracker-postgres-ca
+  duration: 87600h # ten years; renewed by cert-manager on the same key
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Never
+  issuerRef:
+    name: tracker-postgres-selfsigned
+    kind: Issuer
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: tracker-postgres-ca
+spec:
+  ca:
+    secretName: tracker-postgres-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: tracker-postgres-tls
+spec:
+  secretName: tracker-postgres-tls
+  dnsNames:
+    - tracker-postgres
+  duration: 2160h # 90 days, renewed 30 days before
+  renewBefore: 720h
+  usages:
+    - server auth
+    - digital signature
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    name: tracker-postgres-ca
+    kind: Issuer

@@ -1,0 +1,18 @@
+# The Tracker's Postgres answers the Tracker's pods alone, whatever else shares
+# the namespace or the cluster, and reaches nothing itself: not the internet,
+# and not the node's metadata service, where a node's own role may be had.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tracker-postgres
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: tracker-postgres }
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: tracker }
+      ports:
+        - port: 5432
+  egress: []

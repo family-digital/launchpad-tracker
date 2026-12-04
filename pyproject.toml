@@ -1,0 +1,46 @@
+[project]
+name = "launchpad-tracker"
+version = "0.1.0"
+description = "The Launchpad Tracker's session command line, with the repository's checks and template tools."
+readme = "README.md"
+license = "LicenseRef-MIT-Commons-Clause"
+authors = [{ name = "Family Digital Foundation" }]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.urls]
+Publisher = "https://familydigital.org"
+
+[project.scripts]
+launchpad-tracker = "launchpad_tracker.cli:main"
+
+[dependency-groups]
+dev = [
+    "jsonschema>=4.26",
+    "pytest>=9.2",
+    "ruff>=0.17",
+]
+
+[build-system]
+requires = ["hatchling>=1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/launchpad_tracker"]
+
+[tool.pytest.ini_options]
+testpaths = ["tools/tests", "templates", "tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["secret-broker", "tracker"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+ignore = ["S101", "S603", "S607"]
+
+[tool.ruff.lint.per-file-ignores]
+# The session command line calls the Tracker at the address it is given (TRACKER_URL).
+"src/launchpad_tracker/tracker.py" = ["S310"]

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+.env
+.DS_Store
+.claude/worktrees/
+e2e/.state/

@@ -1,0 +1,86 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  leak-check:
+    name: leak check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The pattern rules alone: no list of private terms is published. Maintainers who keep one run the
+      # check with it on their own machines (--terms, or LEAK_TERMS).
+      - name: Files and commit messages
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -n "$BASE" ]; then span="$BASE..$HEAD"; else span="HEAD"; fi
+          python3 tools/leak_check.py --commits "$span"
+
+  repo:
+    name: tools, templates and the command line
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: false
+      - run: uv sync --locked
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked pytest
+      # The command line, built as a wheel with hatchling and what it needs by hash
+      # (tools/requirements-build.txt), installed on its own (it needs no package) and run under its name.
+      - name: The command line, installed and run as launchpad-tracker
+        run: |
+          uv build --wheel --build-constraints tools/requirements-build.txt --require-hashes \
+            --out-dir "$RUNNER_TEMP/dist"
+          uv venv "$RUNNER_TEMP/cli"
+          uv pip install --python "$RUNNER_TEMP/cli/bin/python" --no-deps "$RUNNER_TEMP"/dist/launchpad_tracker-*.whl
+          cli="$RUNNER_TEMP/cli/bin/launchpad-tracker"
+          test "$("$cli" --help | head -n 1)" = "usage: launchpad-tracker COMMAND ..."
+          "$cli" queue --check templates/*/plan.json
+
+  secret-broker:
+    name: secret-broker (Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
+    defaults:
+      run:
+        working-directory: secret-broker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: false
+      - run: uv sync --locked
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked python -c "import ssl, sys; print(sys.version, ssl.OPENSSL_VERSION)"
+      - run: uv run --locked pytest

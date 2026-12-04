@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/launchpad-tracker/pqc-migration/inventory.schema.json",
+  "title": "Post-quantum migration inventory",
+  "description": "Every use of public-key cryptography found in a system, one finding each, with what replaces it and who can change it. Holds no key material: evidence names files, lines, settings and commands, never key or secret values.",
+  "type": "object",
+  "required": ["inventory_version", "findings"],
+  "additionalProperties": false,
+  "properties": {
+    "inventory_version": {"const": 1},
+    "generated_at": {"type": "string", "description": "When the inventory was made, ISO 8601."},
+    "generated_by": {"type": "string", "description": "Who or what made it: a person, or the prompt and agent."},
+    "scope": {
+      "type": "object",
+      "description": "What was looked at.",
+      "properties": {
+        "systems": {"type": "array", "items": {"type": "string"}},
+        "repositories": {"type": "array", "items": {"type": "string"}},
+        "cloud_accounts": {"type": "array", "items": {"type": "string"}, "description": "Labels, not account ids, if this file is shared."},
+        "not_covered": {"type": "array", "items": {"type": "string"}, "description": "What was not looked at, and why."}
+      }
+    },
+    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}}
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "required": [
+        "id", "system", "location", "algorithm", "purpose", "tier", "controller", "replacement",
+        "change_type", "needs_production_change", "needs_rotation", "status", "wave", "evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", "description": "Stable within the inventory, for example F-001."},
+        "system": {"type": "string", "minLength": 1, "description": "The service, application or component, as its owners call it."},
+        "location": {"type": "string", "minLength": 1, "description": "Where: a file and line, a setting, a resource name, an endpoint."},
+        "algorithm": {"type": "string", "minLength": 1, "description": "What is used now, for example ECDHE X25519, RSA-2048 PKCS#1 v1.5, ES256, Ed25519, AES-256-GCM."},
+        "purpose": {"type": "string", "minLength": 1, "description": "What it protects or proves, for example 'TLS key exchange at the public load balancer'."},
+        "tier": {
+          "type": "integer", "minimum": 1, "maximum": 6,
+          "description": "1 authentication and signatures (forgery); 2 secrets that crossed classical channels; 3 key exchange in transit; 4 data at rest wrapped with RSA or elliptic curves; 5 supply chain (code, package and image signing); 6 agility and hygiene."
+        },
+        "controller": {
+          "enum": ["own_code", "own_config", "vendor"],
+          "description": "Who can change it: our code, our configuration of someone else's product, or only the vendor."
+        },
+        "replacement": {"type": "string", "minLength": 1, "description": "What it should become, for example X25519MLKEM768 key exchange, ML-DSA-65 plus Ed25519, no change needed."},
+        "change_type": {
+          "enum": ["config", "code", "dependency", "protocol", "reissue", "rotate", "vendor", "remove", "none"],
+          "description": "config: a setting; code: our code; dependency: upgrade a library or runtime; protocol: change our own protocol (versioned, hybrid); reissue: new certificates or keys of a new kind; rotate: replace a secret's value; vendor: wait for or ask a vendor; remove: stop using it; none: already fine."
+        },
+        "needs_production_change": {"type": "boolean", "description": "Doing it changes a running production system, so its owner decides when."},
+        "needs_rotation": {"type": "boolean", "description": "A secret's value must be replaced, after every channel it crosses is post-quantum."},
+        "status": {"enum": ["open", "in_progress", "waiting_on_owner", "waiting_on_vendor", "done"]},
+        "wave": {
+          "type": "integer", "minimum": 0, "maximum": 5,
+          "description": "0 code and CI with no production effect; 1 edge TLS; 2 internal TLS, databases and caches; 3 own protocols to hybrid; 4 vendor-blocked items; 5 rotation."
+        },
+        "evidence": {"type": "string", "minLength": 1, "description": "How we know: file and line, the setting's current value, or the command run and what it showed. Never key material."},
+        "verify": {"type": "string", "description": "The done check: a command or a short check that passes once the finding is fixed."},
+        "needs": {"type": "array", "items": {"type": "string"}, "description": "Ids of findings that must be done first."},
+        "owner": {"type": "string", "description": "Who decides about this system."},
+        "vendor": {"type": "string", "description": "For controller vendor: the product, and what we wait for."},
+        "reference": {"type": "string", "description": "The recommendation page that applies, for example recommendations/01-tls-public-edge.md."},
+        "notes": {"type": "string"}
+      }
+    }
+  }
+}

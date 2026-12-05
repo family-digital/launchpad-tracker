@@ -1,24 +1,82 @@
 // The server's settings, all from the environment, read once at start. A
 // deployment that leaves out what it needs is refused at start with every
 // missing or wrong setting named, never half-started.
-import { createPublicKey } from 'node:crypto';
+import { createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto';
 
 import { ENG_PROJECT_RE, engNamesOf, engTimeZoneOf } from './eng.js';
 import { readModuleConfig } from './modules.js';
 import { optionalImport } from './optional.js';
 import { TRACKER_MODES, emailOf } from './people.js';
-import { algorithmOf } from './signIn.js';
+import { HYBRID, algorithmOf, namesOnce } from './signIn.js';
 import { parseTrackerLinks } from './trackerLinks.js';
+
+/** A version 2 key document's members, in the order `npm run keys` writes them; each once, and no other. */
+const DOCUMENT_MEMBERS = ['v', 'alg', 'ml-dsa-65', 'ed25519'];
+const DOCUMENT_KEYS = { 'ml-dsa-65': 'ML-DSA-65', ed25519: 'Ed25519' };
+
+/**
+ * Whether this Node checks ML-DSA's context, which version 2 needs (Node 24.8 and later): a signature made under one
+ * context must fail without it. Asked once, when a version 2 document is first read.
+ */
+let contextChecked = null;
+const checksContext = () => {
+  if (contextChecked === null) {
+    try {
+      const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-65');
+      const signature = sign(null, Buffer.from('x'), { key: privateKey, context: Buffer.from(HYBRID.label) });
+      contextChecked = verify(null, Buffer.from('x'), { key: publicKey, context: Buffer.from(HYBRID.label) }, signature) && !verify(null, Buffer.from('x'), publicKey, signature);
+    } catch {
+      contextChecked = false;
+    }
+  }
+  return contextChecked;
+};
+
+/**
+ * A version 2 key document (`{"v":2,"alg":"ML-DSA-65-Ed25519","ml-dsa-65":"<SPKI>","ed25519":"<SPKI>"}`, one line of
+ * JSON, what `npm run keys -- --alg ml-dsa-65-ed25519` prints): a frozen `{ v, alg, 'ml-dsa-65', ed25519 }` of
+ * KeyObjects, or `{ error }`. The version is the document's, and it must be 2.
+ */
+function readDocument(raw, name) {
+  const not = (why) => ({ error: `${name} isn’t a version 2 key document: ${why}.` });
+  let doc;
+  try {
+    doc = JSON.parse(raw);
+  } catch {
+    return not('it isn’t JSON');
+  }
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return not('it isn’t a JSON object');
+  if (!namesOnce(raw)) return not('a member is named twice');
+  if (doc.v !== 2 && Object.hasOwn(doc, 'v')) return not(`its "v" is ${JSON.stringify(doc.v)}; the Tracker takes 2 (a version 1 key is one key, not a document)`);
+  const names = Object.keys(doc);
+  if (names.length !== DOCUMENT_MEMBERS.length || !DOCUMENT_MEMBERS.every((m) => names.includes(m))) return not(`its members are ${DOCUMENT_MEMBERS.slice(0, -1).join(', ')} and ${DOCUMENT_MEMBERS.at(-1)}, each once`);
+  if (doc.alg !== HYBRID.alg) return not(`its "alg" is ${JSON.stringify(doc.alg)}; version 2 is ${HYBRID.alg}`);
+  const keys = {};
+  for (const [member, type] of Object.entries(DOCUMENT_KEYS)) {
+    try {
+      if (typeof doc[member] !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(doc[member])) throw new Error('not base64');
+      keys[member] = createPublicKey({ key: Buffer.from(doc[member], 'base64'), format: 'der', type: 'spki' });
+    } catch {
+      keys[member] = null;
+    }
+    if (keys[member]?.asymmetricKeyType !== member) return not(`its "${member}" isn’t an ${type} public key (one line of base64 SPKI)`);
+  }
+  if (!checksContext()) return { error: `${name} is a version 2 key document, which needs Node 24.8 or later (ML-DSA’s context); this is Node ${process.versions.node}.` };
+  return { value: Object.freeze({ v: 2, alg: HYBRID.alg, 'ml-dsa-65': keys['ml-dsa-65'], ed25519: keys.ed25519 }) };
+}
 
 /**
  * A host app's public key (`HOST_PUBLIC_KEY`, or `HOST_PUBLIC_KEY_NEXT` as `name`
- * says): the base64 of its SPKI DER (one line, what `npm run keys` prints) or a
- * PEM. Ed25519 or ML-DSA-65 alone, and its type fixes the one algorithm its
- * links are checked with (server/signIn.js). A KeyObject, or `{ error }`.
+ * says). Version 1 is one key: the base64 of its SPKI DER (one line, what `npm run
+ * keys` prints) or a PEM, Ed25519 or ML-DSA-65 alone, its type fixing the one
+ * algorithm its links are checked with (server/signIn.js). Version 2 is a key
+ * document, one line of JSON starting with `{` (readDocument, above): an ML-DSA-65
+ * key and an Ed25519 key, every link signed by both. A KeyObject, a document, or `{ error }`.
  */
 export function readPublicKey(text, name = 'HOST_PUBLIC_KEY') {
   const raw = String(text ?? '').trim().replaceAll('\\n', '\n');
-  if (!raw) return { error: `${name} is missing: the host app’s public key, Ed25519 or ML-DSA-65 (npm run keys makes a pair).` };
+  if (!raw) return { error: `${name} is missing: the host app’s public key, Ed25519 or ML-DSA-65, or a version 2 key document (npm run keys makes a pair).` };
+  if (raw.startsWith('{') || raw.startsWith('[')) return readDocument(raw, name);
   try {
     const key = raw.startsWith('-----BEGIN')
       ? createPublicKey(raw)
@@ -29,6 +87,9 @@ export function readPublicKey(text, name = 'HOST_PUBLIC_KEY') {
     return { error: `${name} isn’t a public key: give the one-line base64 npm run keys prints, or a PEM.` };
   }
 }
+
+/** The KeyObjects a host key holds: one for a version 1 key, two for a version 2 document. */
+const keysIn = (key) => (key?.v === 2 ? [key['ml-dsa-65'], key.ed25519] : key ? [key] : []);
 
 /** A web address's origin (`https://tracker.example.com`), or null. */
 const originOf = (text) => {
@@ -236,10 +297,15 @@ export function readHost(env) {
   if (hostSignsIn === null) errors.push('HOST_SIGNS_IN must be yes or no: whether HOST_URL is an app whose Tracker link signs its people in (yes, the default) or only the project’s home, a repository say (no).');
   const key = readPublicKey(env.HOST_PUBLIC_KEY);
   if (key.error) errors.push(key.error);
-  // A second host key while the host moves to a new one (Ed25519 to ML-DSA-65, say): links signed with
-  // either open until the old is taken out. Unset, there is none, and HOST_PUBLIC_KEY alone is checked.
+  // A second host key while the host moves to a new one (its Ed25519 key to a version 2 document, say): links
+  // signed with either open until the old is taken out. Unset, there is none, and HOST_PUBLIC_KEY alone is checked.
   const nextKey = String(env.HOST_PUBLIC_KEY_NEXT ?? '').trim() ? readPublicKey(env.HOST_PUBLIC_KEY_NEXT, 'HOST_PUBLIC_KEY_NEXT') : { value: null };
   if (nextKey.error) errors.push(nextKey.error);
+  // A version 2 document's keys are its own (RFC 10073 forbids reusing a composite's keys anywhere else): one also set
+  // as the other setting's version 1 key would open links it signed alone, and both halves would not be required.
+  if (!errors.length && [key.value, nextKey.value].some((k) => k?.v === 2) && keysIn(key.value).some((a) => keysIn(nextKey.value).some((b) => a.equals(b)))) {
+    errors.push('HOST_PUBLIC_KEY and HOST_PUBLIC_KEY_NEXT share a key: a version 2 document’s two keys are its own alone (RFC 10073), never a version 1 key or another document’s too.');
+  }
   if (errors.length) return { errors };
   return { value: Object.freeze({ name: hostName, url: hostUrl, signsIn: hostSignsIn, publicKey: key.value, publicKeyNext: nextKey.value }) };
 }

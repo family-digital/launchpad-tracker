@@ -1,11 +1,13 @@
 // Signing in from the host app (docs/API.md, "Signing in from the host app").
 // The host signs a short JWT with its private key; the Tracker holds only the
-// public key, so nothing it holds can make a link. The key's type fixes the
-// algorithm (an Ed25519 key takes EdDSA, an ML-DSA-65 key takes ML-DSA-65),
-// never the token. These are the checks, pure: the token's shape, its
-// signature, its audience, its times and its claims. That a `jti` opens once
-// is the store's (it remembers them).
-import { verify } from 'node:crypto';
+// public key, so nothing it holds can make a link. The pinned key fixes the
+// algorithm, never the token: version 1 is one key, whose type says it (an
+// Ed25519 key takes EdDSA, an ML-DSA-65 key takes ML-DSA-65); version 2 is a
+// key document, an ML-DSA-65 key and an Ed25519 key, and takes
+// ML-DSA-65-Ed25519 alone, both signatures required. These are the checks,
+// pure: the token's shape, its signature, its audience, its times and its
+// claims. That a `jti` opens once is the store's (it remembers them).
+import { createHash, verify } from 'node:crypto';
 
 import { ROLES, emailOf } from './people.js';
 
@@ -26,6 +28,54 @@ export const HOST_KEY_TYPES = Object.freeze({
 /** The algorithm a host key verifies, by the key's type alone (`{ alg, signatureBytes }`), or null for a key the Tracker doesn't take. */
 export const algorithmOf = (key) => (Object.hasOwn(HOST_KEY_TYPES, key?.asymmetricKeyType ?? '') ? HOST_KEY_TYPES[key.asymmetricKeyType] : null);
 
+/**
+ * Version 2's one algorithm: RFC 10073's id-MLDSA65-Ed25519-SHA512 (Composite ML-DSA) over the JWS signing input,
+ * with the empty application context, as draft-ietf-jose-pq-composite-sigs puts its composites in a JWS (its
+ * ML-DSA-44-Ed25519 is this one's pattern; the name ML-DSA-65-Ed25519 is ours, registered nowhere). The signature is
+ * the ML-DSA-65 half then the Ed25519 half, each over the message representative; both must verify.
+ */
+export const HYBRID = Object.freeze({ alg: 'ML-DSA-65-Ed25519', label: 'COMPSIG-MLDSA65-Ed25519-SHA512', mlDsaBytes: 3309, ed25519Bytes: 64, signatureBytes: 3373 });
+const PREFIX = Buffer.from('CompositeAlgorithmSignatures2025', 'ascii');
+
+/** RFC 10073's message representative M' of `input` with the empty context: Prefix || Label || 0x00 || SHA-512(input). */
+export const messageRepresentative = (input, label = HYBRID.label) =>
+  Buffer.concat([PREFIX, Buffer.from(label, 'ascii'), Buffer.from([0]), createHash('sha512').update(input).digest()]);
+
+const verifies = (input, key, signature) => {
+  try {
+    return verify(null, input, key, signature);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Whether `signature` is a version 2 signature of `input` under a document's two public keys (`{ 'ml-dsa-65', ed25519 }`):
+ * exactly 3373 bytes, its first 3309 an ML-DSA-65 signature of the representative with the label as ML-DSA's context, its
+ * last 64 a pure Ed25519 signature of the representative. Either half failing fails it.
+ */
+export function verifyHybrid(input, keys, signature) {
+  if (signature.length !== HYBRID.signatureBytes) return false;
+  const m = messageRepresentative(input);
+  const mlDsa = verifies(m, { key: keys['ml-dsa-65'], context: Buffer.from(HYBRID.label, 'ascii') }, signature.subarray(0, HYBRID.mlDsaBytes));
+  const ed25519 = verifies(m, keys.ed25519, signature.subarray(HYBRID.mlDsaBytes));
+  return mlDsa && ed25519;
+}
+
+/** Whether `doc` is a version 2 key document as server/config.js reads one: version 2, its alg, and a key of each type. */
+const isDocument = (doc) =>
+  doc?.v === 2 && doc.alg === HYBRID.alg && doc['ml-dsa-65']?.asymmetricKeyType === 'ml-dsa-65' && doc.ed25519?.asymmetricKeyType === 'ed25519';
+
+/**
+ * What a pinned host key checks: `{ alg, signatureBytes, check(input, signature) }`, from a version 1 key (a KeyObject,
+ * its type's algorithm) or a version 2 document (the hybrid), or null for anything the Tracker doesn't take.
+ */
+export function hostKeyOf(key) {
+  if (isDocument(key)) return { alg: HYBRID.alg, signatureBytes: HYBRID.signatureBytes, check: (input, signature) => verifyHybrid(input, key, signature) };
+  const algorithm = algorithmOf(key);
+  return algorithm ? { ...algorithm, check: (input, signature) => verifies(input, key, signature) } : null;
+}
+
 /** Characters of unpadded base64url for `bytes` bytes. */
 const b64urlLength = (bytes) => Math.ceil((bytes * 4) / 3);
 
@@ -33,13 +83,13 @@ const b64urlLength = (bytes) => Math.ceil((bytes * 4) / 3);
  * The most a token's header and claims may take (`header.claims`, base64url): what the 4096
  * characters an EdDSA token always had leave beside its 86-character signature. The claims at
  * their limits (`aud` an origin of 267 characters, `sub`, `name` and `jti` 200 each, `email` 254,
- * every character three bytes of UTF-8) and our signer's header take 3,934, so every link a host
- * makes fits, with room for a `kid`. One budget for every algorithm: a host's claims that fit
- * under one key fit under the next.
+ * every character three bytes of UTF-8) and our signer's header take 3,934 (3,944 under version 2's
+ * longer `alg`), so every link a host makes fits, with room for a `kid`. One budget for every
+ * algorithm: a host's claims that fit under one key fit under the next.
  */
 export const HEADER_AND_CLAIMS_MAX = 4096 - 1 - b64urlLength(64);
 
-/** The longest token a key of this algorithm takes: the header and claims, a dot, and its signature exactly (EdDSA 4096, ML-DSA-65 8422). */
+/** The longest token a key of this algorithm takes: the header and claims, a dot, and its signature exactly (EdDSA 4096, ML-DSA-65 8422, version 2's ML-DSA-65-Ed25519 8508). */
 export const tokenMaxFor = ({ signatureBytes }) => HEADER_AND_CLAIMS_MAX + 1 + b64urlLength(signatureBytes);
 
 const B64URL = /^[A-Za-z0-9_-]+$/;
@@ -58,7 +108,7 @@ const AFTER_NAME = /\s*:/y;
  * header's names are unique, RFC 7515 4). JSON.parse keeps the last of two quietly, so a header
  * saying `alg` twice could be read one way here and another way elsewhere: it is refused instead.
  */
-function namesOnce(text) {
+export function namesOnce(text) {
   const names = new Set();
   let depth = 0;
   for (let i = 0; i < text.length; i += 1) {
@@ -80,27 +130,21 @@ function namesOnce(text) {
 }
 const text = (v, min, max) => typeof v === 'string' && v.trim().length >= min && v.trim().length <= max;
 const seconds = (v) => Number.isInteger(v) && v > 0;
-const verifies = (input, key, signature) => {
-  try {
-    return verify(null, input, key, signature);
-  } catch {
-    return false;
-  }
-};
 
 /**
  * A sign-in token's claims, if it is one the host signed for this Tracker and
  * it may open now: `{ value: { sub, name, role, email, jti, exp } }`, or `{ error }`
  * naming why not (for the log; a person is told the same whatever it is).
- * `publicKey` is the host's (a KeyObject); `publicKeyNext`, when there is one,
- * a second (`HOST_PUBLIC_KEY_NEXT`, for a switch of keys). Each checks only the
- * algorithm its type fixes. `audience` is this Tracker's `APP_URL`, `now`
+ * `publicKey` is the host's, as server/config.js reads HOST_PUBLIC_KEY (a version 1
+ * KeyObject or a version 2 document); `publicKeyNext`, when there is one, a
+ * second (`HOST_PUBLIC_KEY_NEXT`, for a switch of keys). Each checks only the
+ * algorithm it fixes. `audience` is this Tracker's `APP_URL`, `now`
  * milliseconds.
  */
 export function verifySignInToken(token, { publicKey, publicKeyNext = null, audience, now = Date.now() }) {
   const keys = [publicKey, publicKeyNext].filter(Boolean).flatMap((key) => {
-    const algorithm = algorithmOf(key);
-    return algorithm ? [{ key, ...algorithm }] : [];
+    const hostKey = hostKeyOf(key);
+    return hostKey ? [hostKey] : [];
   });
   if (!keys.length) return { error: 'no host key' };
   if (typeof token !== 'string') return { error: 'no token' };
@@ -122,7 +166,7 @@ export function verifySignInToken(token, { publicKey, publicKeyNext = null, audi
   if (s.length !== b64urlLength(named[0].signatureBytes)) return { error: 'bad signature' };
   const input = Buffer.from(`${h}.${p}`);
   const signature = Buffer.from(s, 'base64url');
-  if (!named.some(({ key }) => verifies(input, key, signature))) return { error: 'bad signature' };
+  if (!named.some((k) => k.check(input, signature))) return { error: 'bad signature' };
   const claims = json(textOf(p));
   if (!claims) return { error: 'bad claims' };
   if (claims.aud !== audience) return { error: 'another audience' };

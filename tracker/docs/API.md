@@ -77,28 +77,54 @@ GET {APP_URL}/sign-in?token=<JWT>&next=<path>
 ```
 
 - **The token** is a JWT signed with the host's private key; the Tracker holds only the public key
-  (`HOST_PUBLIC_KEY`), so nothing it holds can make a link. **The key's type fixes the algorithm**:
-  an Ed25519 key takes `alg: EdDSA` (RFC 8037) alone, an ML-DSA-65 key `alg: ML-DSA-65` alone
-  (RFC 9964: FIPS 204's ML-DSA.Sign, pure, with the empty context, over the usual JWS signing input,
-  the 3309-byte signature in base64url). A token whose header names any other `alg`, names it twice
-  (or any header name twice), or carries `crit` is refused before its signature is checked; `typ`
-  may be left out or be `JWT`; other header names, a `kid` say, are ignored. A token is at most
-  4096 characters under an Ed25519 key and 8422 under an ML-DSA-65 key (the same 4009 for the
-  header and claims, then the signature, which must be exactly its algorithm's length). Its claims:
+  (`HOST_PUBLIC_KEY`), so nothing it holds can make a link. **The pinned key fixes the algorithm,
+  never the token**, and comes in two versions:
+  - **Version 1 is one key**, and its type says the algorithm: an Ed25519 key takes `alg: EdDSA`
+    (RFC 8037) alone, an ML-DSA-65 key `alg: ML-DSA-65` alone (RFC 9964: FIPS 204's ML-DSA.Sign,
+    pure, with the empty context, over the usual JWS signing input, the 3309-byte signature in
+    base64url). `HOST_PUBLIC_KEY` is the key's SPKI DER in base64 (one line) or a PEM.
+  - **Version 2 is a key document**, an ML-DSA-65 key and an Ed25519 key, both made fresh for it, and
+    takes `alg: ML-DSA-65-Ed25519` alone: **every link is signed by both keys, and opens only if both
+    signatures verify**. `HOST_PUBLIC_KEY` is the document, one line of JSON:
+    `{"v":2,"alg":"ML-DSA-65-Ed25519","ml-dsa-65":"<SPKI, base64>","ed25519":"<SPKI, base64>"}`, its
+    members exactly those, each once. The signature is RFC 10073's id-MLDSA65-Ed25519-SHA512
+    (Composite ML-DSA) over the JWS signing input with the empty context: the message representative
+    `M' = "CompositeAlgorithmSignatures2025" || "COMPSIG-MLDSA65-Ed25519-SHA512" || 0x00 ||
+    SHA-512(signing input)`, signed by ML-DSA-65 with the label `COMPSIG-MLDSA65-Ed25519-SHA512` as its
+    context (3309 bytes) and by pure Ed25519 (64 bytes), the signature those two concatenated in that
+    order (3373 bytes) in base64url. That is how draft-ietf-jose-pq-composite-sigs puts its composites
+    in a JWS (its `ML-DSA-44-Ed25519`); the name `ML-DSA-65-Ed25519` is ours, registered nowhere. The
+    version is the document's, read from `HOST_PUBLIC_KEY`: under a version 2 document a version 1
+    link, even one its own Ed25519 or ML-DSA-65 key signed alone, is refused, so a broken half can't be
+    used on its own. RFC 10073 forbids using either key anywhere else, so a document whose key is also
+    the other setting's (below) refuses the start. Its test vectors, which any other implementation of
+    the check must pass, are `tests/fixtures/sign-in-v2-vectors.json`.
+
+  A token whose header names any other `alg`, names it twice (or any header name twice), or carries
+  `crit` is refused before its signature is checked; `typ` may be left out or be `JWT`; other header
+  names, a `kid` say, are ignored. A token is at most 4096 characters under an Ed25519 key, 8422
+  under an ML-DSA-65 key and 8508 under a version 2 document (the same 4009 for the header and
+  claims, then the signature, which must be exactly its algorithm's length). Its claims:
   `aud` (the Tracker's `APP_URL`, exactly), `sub` (the host's id for the person, 1–200
   characters), `name` (1–200), `role` (`admin`, `team` or `client`), `iat` and `exp` (seconds; at
   most 5 minutes apart, and `exp` still ahead), `jti` (16–200 characters, used once), and,
   optionally, `email` (an address the host has checked, kept lower-cased: the same person who signs
   in by Google or an invite; one that isn't an address refuses the link). `host/sign-in-link.mjs`
-  (Node, its own modules only) makes one with whichever key it is given; any language with Ed25519
-  or ML-DSA-65 makes the same JWT. An ML-DSA-65 link is about 4,800 characters (Ed25519's, about
-  500).
+  (Node, its own modules only) makes one with whichever key it is given: `TRACKER_SIGNING_KEY` is a
+  version 1 key's PKCS#8 (base64, one line, or a PEM) or a version 2 document of the two private keys
+  (`{"v":2,"alg":"ML-DSA-65-Ed25519","ml-dsa-65":"<PKCS#8>","ed25519":"<PKCS#8>"}`). Version 2 needs
+  Node 24.8 or later (ML-DSA's context). Any language with Ed25519 and ML-DSA-65 makes the same JWT.
+  An ML-DSA-65 link is about 4,800 characters and a version 2 link about 4,900 (Ed25519's, about
+  500): a proxy in front of the host app must pass a redirect that long (nginx's
+  `proxy_buffer_size` at its 4k or 8k default doesn't; 16k does).
 - **A second key, for a switch** (`HOST_PUBLIC_KEY_NEXT`, optional): set, links signed with either
   key open, each checked only with its own key's algorithm; unset, `HOST_PUBLIC_KEY` alone is
-  checked. A host moves to a new key (Ed25519 to ML-DSA-65, say) by giving the Tracker the new public
-  key here, signing with the new private key, then making it `HOST_PUBLIC_KEY` and leaving this
-  unset, which stops the old key's links. `npm run keys` makes an Ed25519 pair, and an ML-DSA-65
-  pair with `-- --alg ml-dsa-65`.
+  checked. A host moves to a new key (its Ed25519 key to a version 2 document, say) by giving the
+  Tracker the new public key here, signing with the new private key, then making it
+  `HOST_PUBLIC_KEY` and leaving this unset, which stops the old key's links. No one signed in is
+  signed out by any of it: a session is the Tracker's own and outlives the key that opened it.
+  `npm run keys` makes an Ed25519 pair, an ML-DSA-65 pair with `-- --alg ml-dsa-65`, and a version 2
+  pair with `-- --alg ml-dsa-65-ed25519`.
 - **`next`** is where to land, a path on the Tracker (`/week`, `/?task=t-abc`); anything else is `/`.
 - **The answer** is a `303` to `next` with the session cookie set (HttpOnly, SameSite=Lax, Secure
   over HTTPS, `SESSION_HOURS` long, 12 by default). The person is found by their host login

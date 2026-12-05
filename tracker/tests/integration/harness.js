@@ -7,7 +7,7 @@
 // only used to make the suite's own): `docker compose -f deploy/compose.test.yml up -d`
 // starts one on 55432, the default here.
 import assert from 'node:assert/strict';
-import { generateKeyPairSync, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { mkdtemp } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -26,6 +26,7 @@ import { createStore } from '../../server/store.js';
 import { createTrackerStore } from '../../server/tracker/store.js';
 import { parseTrackerLinks } from '../../server/trackerLinks.js';
 import { NAMES } from '../fixtures/eng-week.js';
+import { hostPair } from '../fixtures/host-keys.js';
 import { takeAnyNames } from './any-names.js';
 
 export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://tracker:tracker@127.0.0.1:55432/tracker'; // leak-check: allow-pattern (the test Postgres's user and password, not an email)
@@ -61,9 +62,10 @@ export async function startTracker(name, { sessionHours = 12, slackWebhookUrl = 
     return query(...args);
   };
 
-  // The host's key pair (Ed25519 unless a suite names ML-DSA-65), and a second during a switch of keys, or none.
-  const host = generateKeyPairSync(hostKey);
-  const hostNext = hostKeyNext ? generateKeyPairSync(hostKeyNext) : null;
+  // The host's key pair (Ed25519 unless a suite names ML-DSA-65, or `v2`: a key document, ML-DSA-65 and Ed25519 both),
+  // and a second during a switch of keys, or none.
+  const host = hostPair(hostKey);
+  const hostNext = hostKeyNext ? hostPair(hostKeyNext) : null;
   const server = createServer();
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;

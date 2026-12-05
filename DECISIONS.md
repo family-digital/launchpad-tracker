@@ -257,3 +257,16 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
 - **Why:** The rule failed the leak check of a dependency update's pull request on a package's
   version.
 - **Reversible:** Yes.
+
+## 2026-12-05
+
+### The host's sign-in link, version 2: ML-DSA-65 and Ed25519, both required
+- **What:** `HOST_PUBLIC_KEY` may be a version 2 key document (one line of JSON: an ML-DSA-65
+  key and an Ed25519 key, made for it alone). Its links carry `alg: ML-DSA-65-Ed25519`: RFC
+  10073's `id-MLDSA65-Ed25519-SHA512` over the JWS signing input, and they open only when both
+  signatures verify. The version comes from the pinned key, never from the token, so a version 1
+  link is refused under a document. `tracker/tests/fixtures/sign-in-v2-vectors.json` holds test
+  vectors for other implementations. `npm run keys` still makes an Ed25519 pair by default.
+- **Why:** A sign-in link that holds while either algorithm does, built from a published
+  construction that Node's own crypto implements (Node 24.8 or later), with no combiner of our own.
+- **Reversible:** Yes: a key that isn't a document is version 1, as before.

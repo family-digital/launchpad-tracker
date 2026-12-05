@@ -270,3 +270,12 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
 - **Why:** A sign-in link that holds while either algorithm does, built from a published
   construction that Node's own crypto implements (Node 24.8 or later), with no combiner of our own.
 - **Reversible:** Yes: a key that isn't a document is version 1, as before.
+
+### The coverage tool's glob, minimatch and cross-spawn are the patched releases
+- **What:** `tracker/package.json` overrides `glob` (14.0.7) and `minimatch` (11.0.10) under
+  `test-exclude`, and the lockfile takes `cross-spawn` 7.1.2. No other package changes.
+- **Why:** Advisories GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f,
+  GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 and GHSA-qxr8-q827-836c. All three packages come only
+  through `c8`, a development dependency; the image installs without them, so no running Tracker
+  had them. `test-exclude`'s latest release still asks for majors with no patched version.
+- **Reversible:** Yes: drop `overrides` once `test-exclude` takes patched versions itself.

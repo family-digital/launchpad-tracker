@@ -279,3 +279,13 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
   through `c8`, a development dependency; the image installs without them, so no running Tracker
   had them. `test-exclude`'s latest release still asks for majors with no patched version.
 - **Reversible:** Yes: drop `overrides` once `test-exclude` takes patched versions itself.
+
+## 2026-12-06
+
+### The README's walkthrough video is a GitHub attachment, not a file in the repository
+- **What:** The walkthrough at the top of the README (2:58, 1920×1080) is uploaded to GitHub as
+  an attachment (a `github.com/user-attachments/assets/...` link) rather than committed.
+- **Why:** GitHub plays an attachment link in a README; it does not play a video file from the
+  repository there. It also keeps about 9 MB out of every clone. To replace the video, upload the
+  new one in an issue or pull request on GitHub and swap the link.
+- **Reversible:** Yes.

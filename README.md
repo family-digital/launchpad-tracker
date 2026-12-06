@@ -2,6 +2,14 @@
 
 An open-source project tracker for people and agents, with templates.
 
+https://github.com/user-attachments/assets/f70379cd-8345-416c-97c3-b1e218af6992
+
+A three-minute walkthrough, with sound: a new Tracker takes the post-quantum template's plan;
+Overall, Scope and Current week show it; an admin adds people and an agent with a key of its own;
+the agent takes its next task from the command line, runs the done check and reports the result
+while the web app follows; and a task that would change production waits for a person to decide.
+Everything shown is a local install of this repository with demo data.
+
 A **Tracker** holds a project's goals and tasks, each task with a done check (a command that
 says when it is finished), its status, its history, the people working on it and the keys that
 let agents work on it. A **template** sets a Tracker up for one kind of project: the goals and

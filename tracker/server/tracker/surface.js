@@ -58,11 +58,11 @@ export function surfaceOf(modules = []) {
       input_schema: NOTHING,
     },
     export: {
-      description: 'The daily copy of the Tracker, in the old artifact’s shape ({ takenAt, mode, collections }), for a record kept in git.',
+      description: 'The daily copy of the Tracker ({ takenAt, mode, collections }), for a record kept in git; another Tracker’s import takes it.',
       input_schema: NOTHING,
     },
     add: {
-      description: `Adds an item of one kind: ${items.said.kinds}. What you add is proposed (a person accepts it on the page) unless it is a task with extra: true and status: done (work merged that nobody planned). Give the artifact’s id when one names it (t-x-ui-12), else one is made. Answers the item. An id already in use is conflict; a field the kind doesn’t have, or a wrong value, is invalid with words saying which.`,
+      description: `Adds an item of one kind: ${items.said.kinds}. What you add is proposed (a person accepts it on the page) unless it is a task with extra: true and status: done (work merged that nobody planned). Give an id to keep one it has elsewhere (t-x-ui-12), else one is made. Answers the item. An id already in use is conflict; a field the kind doesn’t have, or a wrong value, is invalid with words saying which.`,
       input_schema: {
         type: 'object',
         properties: {

@@ -274,7 +274,7 @@ function weekOptions(cal: Calendar, today: string, current: string): SelectOptio
 }
 
 /**
- * An item's editor (the artifact's dialog): every field of its
+ * An item's editor (a dialog): every field of its
  * kind, with Save (or Add), Cancel, Claim it for a task not yours, Remove (asked
  * twice; it can be restored), its comment thread (a new one's comes once it is
  * added), and who added it, assigned it and last changed it. **A change since
@@ -442,7 +442,7 @@ export function MetaLines({ item }: { item: TrackerItem }) {
 }
 
 /**
- * An item's comment thread (the artifact's were claude.ai's): each with
+ * An item's comment thread, kept by the Tracker: each with
  * its author and when, resolved or not; anyone resolves or reopens one, only
  * its author changes or removes it; a box to add one.
  */

@@ -29,9 +29,18 @@ export const PASSWORD_MAX = 200;
 export const PASSWORD_TRIES = 10;
 export const PASSWORD_WINDOW_MS = 15 * 60 * 1000;
 
+/**
+ * The most sign-ins checked or waiting their turn at once (about a second of scrypt): past it, a sign-in is refused
+ * for a moment, whatever its email, so a flood of tries at many emails neither holds every sign-in up nor grows the
+ * queue without end. How long the refused are told to wait, in seconds (`Retry-After`).
+ */
+export const PASSWORD_QUEUE = 20;
+export const PASSWORD_BUSY_SECONDS = 5;
+
 export const PASSWORD_SAYS = Object.freeze({
   wrong: 'That email and password don’t match.',
   tooMany: 'Too many wrong tries for that email. Wait a quarter of an hour and try again.',
+  busy: 'Too many sign-ins at once. Wait a few seconds and try again.',
   short: `A password is at least ${PASSWORD_MIN} characters.`,
   long: `A password is at most ${PASSWORD_MAX} characters.`,
   current: 'That isn’t your current password.',
@@ -97,12 +106,22 @@ export function createThrottle({ limit = PASSWORD_TRIES, windowMs = PASSWORD_WIN
   };
 }
 
-/** One call to `fn` at a time, in order: scrypt takes 32 MiB each, and a pod has 256. */
-export function oneAtATime() {
+/**
+ * One call to `fn` at a time, in order: scrypt takes 32 MiB each, and a pod has 256. `full()` says whether `most`
+ * calls are running or waiting already, for a caller that refuses rather than wait behind them (a sign-in); a call
+ * made anyway (an admin's, a person's own change) still waits its turn.
+ */
+export function oneAtATime({ most = Infinity } = {}) {
   let last = Promise.resolve();
-  return (fn) => {
-    const run = last.then(fn, fn);
+  let queued = 0;
+  const serially = (fn) => {
+    queued += 1;
+    const run = last.then(fn, fn).finally(() => {
+      queued -= 1;
+    });
     last = run.catch(() => {});
     return run;
   };
+  serially.full = () => queued >= most;
+  return serially;
 }

@@ -10,7 +10,7 @@ const LIST: TrackerLink[] = [
   { id: 'harbor', name: 'Harbor', url: 'https://harbor.tracker.example', client: false, current: false },
 ];
 const me = (abilities: Ability[], trackers: unknown = LIST): Me =>
-  ({ person: { id: 'p1', name: 'Jo', role: 'team', abilities }, host: { name: 'Juniper', url: 'https://www.juniper.com', google: true, email: true, password: true }, mode: 'project', trackers }) as Me;
+  ({ person: { id: 'p1', name: 'Jo', role: 'team', abilities }, host: { name: 'Juniper', url: 'https://www.juniper.example', google: true, email: true, password: true }, mode: 'project', trackers }) as Me;
 
 test('the list is staff’s alone: without trackers.read, none, whatever the answer holds', () => {
   assert.deepEqual(trackersOf(me(['tracker.read', 'eng.read', 'trackers.read'])), LIST);

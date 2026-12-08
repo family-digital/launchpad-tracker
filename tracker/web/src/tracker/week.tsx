@@ -32,7 +32,7 @@ import { TT } from './theme.ts';
 import { Empty, Flags, Foot, GoalTag, Head, LINK_BTN, Pill, PrioPill, SMALL_BTN, SR, StatusPill, TCARD, Who, goalColor, ranOn, statusFill, useTrackerCtx } from './ui.tsx';
 
 /**
- * Current week – n (the artifact's week tab): the Mon–Fri ruler by goal with
+ * Current week – n (the week tab): the Mon–Fri ruler by goal with
  * today's line, each week's targets a clip on its days (← and → to other
  * weeks); who's on what this week; since yesterday (from the agent's latest
  * run); and what Claude proposed, with Accept, Edit and Drop.
@@ -122,7 +122,7 @@ export function TrackerWeek() {
 }
 
 /**
- * The week's days drawn under its lanes (the artifact's `.wcols`): a thin line between days, the full height under
+ * The week's days drawn under its lanes: a thin line between days, the full height under
  * the ruler; days already past shaded; today tinted, with its red line.
  */
 function DayColumns({ grid, todayIdx }: { grid: CSSProperties; todayIdx: number }) {
@@ -145,7 +145,7 @@ function DayColumns({ grid, todayIdx }: { grid: CSSProperties; todayIdx: number 
 }
 
 /**
- * Today's red line, over everything in the week, cards included (the artifact's sits behind them), the full height,
+ * Today's red line, over everything in the week, cards included, the full height,
  * and never in the way of a press.
  */
 function TodayLine({ grid, todayIdx }: { grid: CSSProperties; todayIdx: number }) {
@@ -195,7 +195,7 @@ function Clip({ t, style, color }: { t: TrackerTask; style: CSSProperties; color
 }
 
 /**
- * A card's look by its status, as the artifact draws its `.clip`: in progress in its goal's colour in diagonal stripes,
+ * A card's look by its status: in progress in its goal's colour in diagonal stripes,
  * done in its goal's tint, not started plain with a border in its goal's colour, a decision dashed amber.
  */
 function clipLook(status: TrackerTask['status'], c: string): CSSProperties {

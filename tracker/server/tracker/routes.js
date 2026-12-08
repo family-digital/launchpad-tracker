@@ -164,7 +164,7 @@ export function mountTracker(app, { store, needs, config, now = () => new Date()
     res.json(changed.comment);
   });
 
-  // The import from the artifact: a whole daily export, its people mapped to
+  // The import of a Tracker export: a whole daily copy or a plan's, its people mapped to
   // this Tracker's, all or nothing; refused while the Tracker holds data,
   // unless it says `replace: true`. Its body is read here, at the larger limit.
   app.post(`${BASE}/import`, needs('tracker.import'), express.json({ limit: LARGE_JSON_LIMIT }), async (req, res) => {

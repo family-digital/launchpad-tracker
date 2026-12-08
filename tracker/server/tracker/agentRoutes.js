@@ -83,7 +83,7 @@ export function mountTrackerAgent(app, { trackerStore, store, alerts, modules = 
   app.post(`${BASE}/alerts`, agentOnly, body, async (req, res) => answer(res, await act.alert(req.body)));
 
   for (const kind of itemsOf(modules).kinds) {
-    // An item the agent adds, by the artifact's id if it names one (`t-x-ui-12`).
+    // An item the agent adds, by the id it names if it names one (`t-x-ui-12`).
     app.post(`${BASE}/${kind}`, agentOnly, body, async (req, res) => answer(res, await act.add(kind, req.body)));
     // An item the agent changes: only one it set, from the version it read.
     app.patch(`${BASE}/${kind}/:id`, agentOnly, body, async (req, res) => answer(res, await act.change(kind, req.params.id, req.body ?? {})));

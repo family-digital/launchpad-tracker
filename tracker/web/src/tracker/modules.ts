@@ -66,7 +66,7 @@ export type TrackerModule = {
   settings?: readonly ModuleSetting[];
   /** Lists of the project's dates (the server's `settings.lists`), in Project settings after the plan's dates. */
   lists?: readonly AddedList[];
-  /** Collections of its own an artifact's daily copy may hold (the server's run fields with a `collection`). */
+  /** Collections of its own a Tracker export may hold (the server's run fields with a `collection`). */
   collections?: readonly string[];
   /** Kinds of item an import brings in of its own, or collections it adds to the plan's (`ImportKind`). */
   imports?: readonly ImportKind[];

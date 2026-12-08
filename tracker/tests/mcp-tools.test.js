@@ -10,7 +10,7 @@ import { createRateLimit, hostedTrouble, mcpErrors, MCP_SAYS } from '../server/m
 import { JSONRPC, PROTOCOL_SAYS, answerMessage, instructionsOf, saidError } from '../server/mcp/protocol.js';
 import { argumentsRefusal } from '../server/mcp/schema.js';
 import { myTasksOf } from '../server/mcp/summary.js';
-import { ID, answerOf, createTools, httpApi, kindSchema } from '../server/mcp/tools.js';
+import { ID, answerOf, createTools, httpApi, keyAddressRefusal, kindSchema } from '../server/mcp/tools.js';
 import { MODULES } from '../server/modules.js';
 import { TRACKER_KINDS, itemsOf } from '../server/tracker/model.js';
 import { AGENT_SCOPE_ABILITIES, ROLE_ABILITIES, abilityTables } from '../server/people.js';
@@ -146,6 +146,26 @@ test('over the network, each call carries the key and JSON, from the address’s
   await api('GET', '/api/tracker');
   assert.deepEqual(seen[0], [`${BASE}/api/tracker/comments`, { method: 'POST', headers: { Authorization: 'Bearer pma_k', 'Content-Type': 'application/json' }, body: '{"body":"Hi"}' }]);
   assert.deepEqual(seen[1], [`${BASE}/api/tracker`, { method: 'GET', headers: { Authorization: 'Bearer pma_k' } }]);
+});
+
+test('a key goes over https, or over plain http to this machine alone; any other address is refused before a call', () => {
+  for (const url of ['https://tracker.example.com', 'https://192.0.2.10:8443', 'http://localhost:3000', 'http://127.0.0.1:4310', 'http://[::1]:3000', 'http://LOCALHOST']) {
+    assert.equal(keyAddressRefusal(url), null, url);
+  }
+  for (const url of ['http://tracker.example.com', 'http://192.0.2.10:3000', 'http://localhost.example.com', 'http://127.0.0.1.example.com']) {
+    assert.equal(keyAddressRefusal(url), `${url} is not https: a key is never sent in the clear. Use its https address.`, url);
+  }
+  for (const url of ['ftp://tracker.example.com', 'tracker.example.com', '', 'file:///tmp/x']) {
+    assert.equal(keyAddressRefusal(url), `TRACKER_URL should be the Tracker’s address, https://…, not ${JSON.stringify(url)}.`, url);
+  }
+  let called = 0;
+  const fetch = async () => {
+    called += 1;
+    return { status: 200, text: async () => '{}' };
+  };
+  assert.throws(() => httpApi({ url: 'http://tracker.example.com', key: 'pmp_k', fetch }), { message: 'http://tracker.example.com is not https: a key is never sent in the clear. Use its https address.' });
+  assert.equal(called, 0, 'nothing sent');
+  assert.equal(httpApi({ url: 'http://127.0.0.1:4310', key: 'pmp_k', fetch }).base, 'http://127.0.0.1:4310');
 });
 
 test('who the key is: asked once; a wrong key, a key of no one, and a Tracker out of reach are each said as they are', async () => {

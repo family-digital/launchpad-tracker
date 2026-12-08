@@ -100,7 +100,7 @@ export type TrackerImported = {
   leftEmpty: { kind: string; id: string; field: string; value: string; why: string }[];
 };
 
-/** An artifact export imported from the page; the read asked for again once it has answered. */
+/** A Tracker export imported from the page; the read asked for again once it has answered. */
 export function useImportTracker() {
   const qc = useQueryClient();
   return useMutation({

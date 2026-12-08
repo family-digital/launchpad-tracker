@@ -5,18 +5,25 @@
 // password are one answer, in about one time (an unknown email is checked
 // against a hash of nothing), and an email with too many wrong tries is
 // refused for a while, its current password's tries counted with its sign-ins'.
+// Sign-ins are checked one at a time, and past `queue` of them waiting, whatever
+// their emails, another is refused for a moment (`503`, `Retry-After`).
 // A password is never logged, and none is made or changed with a personal key.
 import { randomBytes } from 'node:crypto';
 
 import { parseInvite, personListAnswer, refusalWords } from './invites.js';
 import { log } from './log.js';
 import { emailOf } from './people.js';
-import { PASSWORD_MAX, PASSWORD_SAYS, checkPassword, createThrottle, hashPassword, makePassword, oneAtATime, passwordProblem } from './passwords.js';
+import { PASSWORD_BUSY_SECONDS, PASSWORD_MAX, PASSWORD_QUEUE, PASSWORD_SAYS, checkPassword, createThrottle, hashPassword, makePassword, oneAtATime, passwordProblem } from './passwords.js';
 import { handSession, newSession } from './routes.js';
 
-/** The calls, on `app`. `throttle` counts wrong tries (`createThrottle`'s); `needs(ability)` the gate. */
-export function mountPasswords(app, { config, store, needs, throttle = createThrottle() }) {
-  const serially = oneAtATime();
+/**
+ * The calls, on `app`. `throttle` counts wrong tries (`createThrottle`'s); `queue` is the most sign-ins checked or
+ * waiting at once (`PASSWORD_QUEUE`); `needs(ability)` the gate.
+ */
+export function mountPasswords(app, { config, store, needs, throttle = createThrottle(), queue = PASSWORD_QUEUE }) {
+  const serially = oneAtATime({ most: queue });
+  // Whether the last sign-in was refused for a full queue: logged once when it starts, not once for every try.
+  let busy = false;
   let nothing = null;
   /** A hash no password matches, so an unknown email costs what a known one does. */
   const hashOfNothing = () => (nothing ??= hashPassword(randomBytes(32).toString('hex')));
@@ -38,6 +45,14 @@ export function mountPasswords(app, { config, store, needs, throttle = createThr
       return res.status(429).json({ error: PASSWORD_SAYS.tooMany });
     }
     const kept = await store.passwordOf(email);
+    // Nothing is awaited between this and joining the queue, so it never holds more than `queue`.
+    if (serially.full()) {
+      if (!busy) log.warn('password sign-in refused', { why: 'too many at once' });
+      busy = true;
+      res.setHeader('Retry-After', String(PASSWORD_BUSY_SECONDS));
+      return res.status(503).json({ error: PASSWORD_SAYS.busy });
+    }
+    busy = false;
     const right = await serially(async () => checkPassword(password, kept ?? (await hashOfNothing())));
     const session = newSession();
     const done = kept && right ? await store.passwordSignIn({ email, passwordHash: kept, tokenHash: session.tokenHash, sessionMs: config.sessionMs }) : { refused: true };

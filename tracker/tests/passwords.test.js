@@ -104,6 +104,27 @@ test('one at a time: each call waits for the last, and a failed one doesn’t st
   );
 });
 
+test('one at a time says when its most are running or waiting, and frees a place as each settles, failed or not', async () => {
+  const serially = oneAtATime({ most: 2 });
+  let release;
+  const gate = new Promise((resolve) => (release = resolve));
+  assert.equal(serially.full(), false, 'none');
+  const a = serially(() => gate);
+  assert.equal(serially.full(), false, 'one running');
+  const b = serially(() => Promise.reject(new Error('b')));
+  assert.equal(serially.full(), true, 'one running and one waiting');
+  const c = serially(() => 'c');
+  assert.equal(serially.full(), true, 'a call made anyway still waits its turn');
+  release('a');
+  assert.equal(await a, 'a');
+  await assert.rejects(b, /b/);
+  assert.equal(await c, 'c');
+  assert.equal(serially.full(), false, 'all settled');
+  const unbounded = oneAtATime();
+  for (let i = 0; i < 50; i++) unbounded(() => null);
+  assert.equal(unbounded.full(), false, 'with no most, never full');
+});
+
 test('a made password is four groups of five unmistakable letters, fresh each time, and a password by the rules', () => {
   const made = Array.from({ length: 200 }, makePassword);
   for (const password of made) {

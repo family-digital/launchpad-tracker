@@ -1,6 +1,6 @@
 /**
- * Importing the artifact from the Tracker's page: one of its daily copies
- * (`YYYY-MM-DD.json`) read in the browser, its shape checked before anything
+ * Importing a Tracker export from the Tracker's page: an export (another
+ * Tracker's daily copy, or a plan's) read in the browser, its shape checked before anything
  * is sent, its people matched to the Tracker's team by first name, and the
  * server's `leftEmpty` said in words. Pure, so it is tested without a browser
  * (`tracker-import.test.ts`); the page is `tracker/import.tsx`.
@@ -9,8 +9,8 @@
 /** The collections an export holds, each a list of `{ id, version, updatedAt, data }`; a module may add its own. */
 const COLLECTIONS = ['goals', 'tasks', 'milestones', 'weeks', 'meta', 'people'] as const;
 
-export type ArtifactDoc = { id: string; version?: number; updatedAt?: string | null; data: Record<string, unknown> };
-export type ArtifactExport = { takenAt?: string; mode?: string; collections: Partial<Record<(typeof COLLECTIONS)[number], ArtifactDoc[]>> & Record<string, unknown> };
+export type ExportDoc = { id: string; version?: number; updatedAt?: string | null; data: Record<string, unknown> };
+export type TrackerExport = { takenAt?: string; mode?: string; collections: Partial<Record<(typeof COLLECTIONS)[number], ExportDoc[]>> & Record<string, unknown> };
 
 /**
  * A kind of item an import brings in (as the Tracker's calls name it, `kind`), in words (`one`, `many`), and the
@@ -38,10 +38,10 @@ export function importKinds(added: readonly ImportKind[] = []): ImportKind[] {
 }
 const PLAIN = importKinds();
 
-export const NOT_AN_EXPORT = 'That isn’t one of the artifact’s daily copies: choose one of its YYYY-MM-DD.json files.';
+export const NOT_AN_EXPORT = 'That isn’t a Tracker export: choose another Tracker’s daily copy, or a plan’s export.json.';
 
 /** A file's text as an export, or a refusal in words, before anything is sent; `added`, the modules' collections. */
-export function parseArtifactExport(text: string, added: readonly string[] = []): { value: ArtifactExport } | { error: string } {
+export function parseTrackerExport(text: string, added: readonly string[] = []): { value: TrackerExport } | { error: string } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -55,16 +55,16 @@ export function parseArtifactExport(text: string, added: readonly string[] = [])
   for (const name of [...COLLECTIONS, ...added]) {
     const docs = c[name];
     if (docs === undefined) continue;
-    if (!Array.isArray(docs) || !docs.every((d) => d && typeof d === 'object' && typeof (d as ArtifactDoc).id === 'string' && (d as ArtifactDoc).data && typeof (d as ArtifactDoc).data === 'object')) {
+    if (!Array.isArray(docs) || !docs.every((d) => d && typeof d === 'object' && typeof (d as ExportDoc).id === 'string' && (d as ExportDoc).data && typeof (d as ExportDoc).data === 'object')) {
       return { error: NOT_AN_EXPORT };
     }
   }
-  return { value: parsed as ArtifactExport };
+  return { value: parsed as TrackerExport };
 }
 
 /** How much an export holds of each kind (`kinds`), said before it is imported: "3 goals, 23 tasks, 2 dates". */
-export function exportSummary(ex: ArtifactExport, kinds: readonly ImportKind[] = PLAIN): string {
-  const n = (name: string) => (Array.isArray(ex.collections[name]) ? (ex.collections[name] as ArtifactDoc[]).length : 0);
+export function exportSummary(ex: TrackerExport, kinds: readonly ImportKind[] = PLAIN): string {
+  const n = (name: string) => (Array.isArray(ex.collections[name]) ? (ex.collections[name] as ExportDoc[]).length : 0);
   return kinds.map((k) => k.collections.reduce((sum, c) => sum + n(c), 0)).map((count, i) => `${count} ${count === 1 ? kinds[i].one : kinds[i].many}`).join(', ');
 }
 
@@ -75,8 +75,8 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0]?.toLowerCase() ?
  * ignoring case: the one of that first name, or `me` when several share it and
  * the importer is one of them; else no one, for the importer to pick.
  */
-export function matchPeople(ex: ArtifactExport, team: readonly { id: string; name: string }[], me: string | null): { key: string; name: string; userId: string | null }[] {
-  const people = (ex.collections.people ?? []) as ArtifactDoc[];
+export function matchPeople(ex: TrackerExport, team: readonly { id: string; name: string }[], me: string | null): { key: string; name: string; userId: string | null }[] {
+  const people = (ex.collections.people ?? []) as ExportDoc[];
   return people
     .slice()
     .sort((p, q) => Number(p.data.order ?? 99) - Number(q.data.order ?? 99) || p.id.localeCompare(q.id))

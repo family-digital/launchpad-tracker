@@ -92,6 +92,8 @@ export function createApp({
   own = {},
   // Wrong password tries, by email (a test's own clock; this process's otherwise).
   passwordThrottle = undefined,
+  // The most sign-ins checked or waiting at once (a test's own; passwords.js's otherwise).
+  passwordQueue = undefined,
   // How many calls a key makes to /mcp a minute (a test's own; mcp/http.js's otherwise).
   mcpLimit = undefined,
   now = () => new Date(),
@@ -184,7 +186,7 @@ export function createApp({
   mountPeople(app, { config, store, needs, modules, now });
   mountGoogle(app, { config, store, client: google, now });
   mountInvites(app, { config, store, mailer, needs });
-  mountPasswords(app, { config, store, needs, throttle: passwordThrottle });
+  mountPasswords(app, { config, store, needs, throttle: passwordThrottle, queue: passwordQueue });
   mountTracker(app, { store: trackerStore, needs, config, modules });
   mountAlerts(app, { alerts, needs, config });
   mountTrackerAgent(app, { trackerStore, store, alerts, modules, own, config, now });

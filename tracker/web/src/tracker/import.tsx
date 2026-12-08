@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react';
 
 import { useImportTracker, type TrackerImported } from '../api/tracker.ts';
 import { messageOf } from '../lib/format.ts';
-import { REPLACES, exportSummary, holdsData, importKinds, importedSentence, leftEmptySentence, matchPeople, parseArtifactExport, peopleMap, type ArtifactExport } from '../lib/tracker-import.ts';
+import { REPLACES, exportSummary, holdsData, importKinds, importedSentence, leftEmptySentence, matchPeople, parseTrackerExport, peopleMap, type TrackerExport } from '../lib/tracker-import.ts';
 import { keepTabInside } from '../ui/focus.ts';
 import { ConfirmDialog, HouseNote, OverPage, Press, useDialogFrame } from '../ui/house.tsx';
 import { SelectField } from '../ui/select-field.tsx';
@@ -11,9 +11,10 @@ import { INK, TT } from './theme.ts';
 import { Empty, Foot, SMALL_BTN, TCARD, useTrackerCtx } from './ui.tsx';
 
 /**
- * Import from the artifact: an admin (`tracker.import`) picks one of the artifact's daily copies; it is read
- * and checked in the browser, its people are matched to the Tracker's team by first name (each a picker,
- * "No one" leaving that person's tasks unowned), and it is sent once confirmed. A Tracker that holds anything is
+ * Import a Tracker export: an admin (`tracker.import`) picks an export (another Tracker's daily copy, `GET
+ * /api/agent/export`, or a plan's, `scripts/plan-export.js`); it is read and checked in the browser, its people
+ * are matched to the Tracker's team by first name (each a picker, "No one" leaving that person's tasks
+ * unowned), and it is sent once confirmed. A Tracker that holds anything is
  * replaced, asked first. What came in, and every link left empty, is said in words. `place` is where it is drawn:
  * the Tracker's empty state, or the foot of Overall beside Removed.
  */
@@ -24,18 +25,18 @@ export function TrackerImport({ place }: { place: 'empty' | 'foot' }) {
   const kinds = importKinds(modules.flatMap((x) => x.imports ?? []));
   // The empty state's import stays while its dialog is open: the import itself fills the Tracker.
   if (!may('tracker.import') || (place === 'empty' && holdsData(m.all, kinds) && !open)) return null;
-  const button = <Press ref={opener} className="lt-press lt-out" aria-haspopup="dialog" onClick={() => setOpen(true)} style={SMALL_BTN}>Import from the artifact</Press>;
+  const button = <Press ref={opener} className="lt-press lt-out" aria-haspopup="dialog" onClick={() => setOpen(true)} style={SMALL_BTN}>Import a Tracker export</Press>;
   return (
     <>
       {place === 'empty' && holdsData(m.all, kinds) ? null : place === 'empty' ? (
         <section aria-label="Import" data-lt-tracker-section="import-empty" style={TCARD}>
-          <Empty title="Nothing here yet: import the artifact’s latest copy" body="The artifact’s daily copies are one file a weekday, named for its day (YYYY-MM-DD.json)." />
+          <Empty title="Nothing here yet: push a template’s plan, or import a Tracker export" body="A template’s plan comes in from the command line (launchpad-tracker push). An export is one .json file: another Tracker’s daily copy, or a plan’s." />
           {button}
         </section>
       ) : (
         <div data-lt-tracker-section="import" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           {button}
-          <Foot>Replace the Tracker with one of the artifact’s daily copies.</Foot>
+          <Foot>Replace the Tracker with a Tracker export.</Foot>
         </div>
       )}
       {open ? <ImportDialog onClose={() => { setOpen(false); if (opener.current?.isConnected) opener.current.focus(); }} /> : null}
@@ -50,7 +51,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
   const ink = INK;
   const titleId = useId();
   const imp = useImportTracker();
-  const [file, setFile] = useState<{ name: string; ex: ArtifactExport } | null>(null);
+  const [file, setFile] = useState<{ name: string; ex: TrackerExport } | null>(null);
   const [matches, setMatches] = useState<{ key: string; name: string; userId: string | null }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<HTMLElement | null>(null);
@@ -61,7 +62,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
     setError(null);
     setFile(null);
     if (!f) return;
-    const parsed = parseArtifactExport(await f.text(), [...kinds.flatMap((k) => k.collections), ...MODULE_COLLECTIONS]);
+    const parsed = parseTrackerExport(await f.text(), [...kinds.flatMap((k) => k.collections), ...MODULE_COLLECTIONS]);
     if ('error' in parsed) return setError(parsed.error);
     setFile({ name: f.name, ex: parsed.value });
     setMatches(matchPeople(parsed.value, m.people, me));
@@ -85,7 +86,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
     <OverPage>
       <div data-lt-backdrop onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} style={frame.shade}>
         <div role="dialog" aria-modal="true" aria-labelledby={titleId} data-lt-tracker-import onKeyDown={(e) => { if (e.key === 'Escape') onClose(); else keepTabInside(e, e.currentTarget); }} style={{ ...frame.box, background: TT.surface, gap: 14 }}>
-          <h2 id={titleId} className="lt-h" style={{ fontSize: 18, fontWeight: 700, color: TT.ink, margin: 0 }}>Import from the artifact</h2>
+          <h2 id={titleId} className="lt-h" style={{ fontSize: 18, fontWeight: 700, color: TT.ink, margin: 0 }}>Import a Tracker export</h2>
           {done ? (
             <>
               <HouseNote tone="accent">{importedSentence(done.imported, kinds)}</HouseNote>
@@ -100,16 +101,16 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
           ) : (
             <>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: TT.ink }}>The artifact’s daily copy (.json)</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: TT.ink }}>A Tracker export (.json)</span>
                 <input type="file" accept="application/json,.json" onChange={(e) => void choose(e.target.files?.[0])} />
-                <span style={{ fontSize: 13, color: TT.muted }}>A YYYY-MM-DD.json daily copy, read here before anything is sent.</span>
+                <span style={{ fontSize: 13, color: TT.muted }}>Another Tracker’s daily copy, or a plan’s export, read here before anything is sent.</span>
               </label>
               {file ? (
                 <>
                   <Foot>{file.name}: {exportSummary(file.ex, kinds)}.</Foot>
                   {matches.length ? (
                     <fieldset data-lt-import-people style={{ border: `1px solid ${TT.hair}`, borderRadius: 8, padding: '10px 12px', margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <legend style={{ fontSize: 13, fontWeight: 700, color: TT.ink, padding: '0 4px' }}>The artifact’s people, as the Tracker’s team</legend>
+                      <legend style={{ fontSize: 13, fontWeight: 700, color: TT.ink, padding: '0 4px' }}>The export’s people, as this Tracker’s team</legend>
                       {matches.map((p, i) => (
                         <div key={p.key} style={{ display: 'grid', gridTemplateColumns: 'minmax(100px, 160px) minmax(0, 1fr)', gap: 10, alignItems: 'center' }}>
                           <span style={{ fontSize: 14, color: TT.ink }}>{p.name}</span>

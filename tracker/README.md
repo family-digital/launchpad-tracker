@@ -138,8 +138,8 @@ A person is one person however they come in, matched by their email.
 
 ### Bringing a plan in
 
-To bring an existing tracker across (a daily export in the artifact's format, or another Tracker's
-`/api/agent/export`), an admin uses "Import" on the Overall tab, or `scripts/tracker-import.js`.
+To bring another Tracker's plan across (its daily copy, `GET /api/agent/export`), an admin uses
+"Import a Tracker export" on the Overall tab, or `scripts/tracker-import.js`.
 A plan kept as TOML makes its export first, where the plan is:
 `node scripts/plan-export.js project-plan.toml --out plan/ --client "Example Co"`, then imports
 `plan/export.json` the same way, with `--settings plan/settings.json` for the project's settings
@@ -163,7 +163,7 @@ with, but not sell a service whose value is mostly this software, hosting includ
 | `HOST_NAME`, `HOST_URL` | The host app's name, and where a signed-out person goes to open the Tracker again. With `HOST_PUBLIC_KEY`, all three or none: with none there is no host app, and people sign in on the Tracker's own page alone |
 | `HOST_SIGNS_IN` | `no` where `HOST_URL` is only the project's home (its repository, say), not an app whose Tracker link signs people in: the sign-in page then puts the Tracker's own sign-in first and says the link doesn't sign in (`yes`) |
 | `HELP_URL`, `HELP_ON_SIGN_IN` | The team's guide to the Tracker, an https page, shown as Help in the header for the team and admins (at any email, never a client), or `off` for none. Left empty, the guide the image was built with (`docker build --build-arg HELP_URL_DEFAULT=https://…`), and no Help link when it was built with none. `HELP_ON_SIGN_IN=yes` shows it on the sign-in pages too, only on a Tracker no client signs in to (`no`) |
-| `HOST_PUBLIC_KEY` | The public half of the host app's key pair (below). Its type (Ed25519 or ML-DSA-65) is the one algorithm its links are checked with |
+| `HOST_PUBLIC_KEY` | The public half of the host app's key pair (below). It fixes how links are checked: one key, Ed25519 or ML-DSA-65, checked with that algorithm alone; or a version 2 key document, an ML-DSA-65 key and an Ed25519 key, whose links open only when both signatures verify |
 | `HOST_PUBLIC_KEY_NEXT` | Optional: a second public key while the host moves to a new pair; links signed with either open until it is made `HOST_PUBLIC_KEY` and this is left unset |
 | `DATABASE_URL` (+ `PGPASSWORD`) | Its own Postgres; both ways below make one |
 | `SESSION_HOURS` | How long a session lasts (12) |
@@ -189,6 +189,30 @@ with, but not sell a service whose value is mostly this software, hosting includ
      cert-manager must be in the cluster.
    - **On one machine**: `deploy/compose.yml` with `deploy/tracker.env` (from
      `deploy/tracker.env.example`), behind the machine's TLS proxy, which serves it at `APP_URL`.
+     The proxy must set `X-Forwarded-Proto: https` on every call it passes on, replacing any the
+     caller sent: the Tracker takes an agent's, a session's and the collector's keys only from a
+     call that came over https, and without the header it can't tell, so it refuses them. nginx
+     doesn't send it unless told. The proxy should also rate-limit `/api/sign-in/*` by the caller's
+     address: the Tracker counts wrong tries by email, and turns sign-ins away (`503`) while too
+     many are already waiting, but only the proxy sees one address trying many emails. With nginx:
+
+     ```nginx
+     # In http { }: from one address, about ten sign-in calls a minute, with a burst of ten.
+     limit_req_zone $binary_remote_addr zone=tracker_sign_in:10m rate=10r/m;
+
+     # In the server { } that serves APP_URL over TLS:
+     location / {
+         proxy_pass http://127.0.0.1:3000;
+         proxy_set_header Host $host;
+         proxy_set_header X-Forwarded-Proto https;
+     }
+     location /api/sign-in/ {
+         limit_req zone=tracker_sign_in burst=10 nodelay;
+         proxy_pass http://127.0.0.1:3000;
+         proxy_set_header Host $host;
+         proxy_set_header X-Forwarded-Proto https;
+     }
+     ```
 2. **The first admin**: a password, set in the Tracker's container from its hash (docs/API.md,
    "Passwords"): `node scripts/set-password.js --email ada@example.com --name "Ada" --role admin < password`,
    or, with nothing on stdin, one it makes and prints once. With a host app, its link with
@@ -204,10 +228,21 @@ sign them in to the Tracker too. It shows a "Tracker" link; pressing it, the hos
 one-minute, single-use link for that person and sends them to their Tracker, which turns it into a
 session. The host says who they are and what they may do (a role, [above](#people-and-roles)).
 
-**A key pair**, one per Tracker: `npm run keys` (Ed25519), or `npm run keys -- --alg ml-dsa-65`
-(ML-DSA-65, post-quantum; its links are about 4,800 characters). `HOST_PUBLIC_KEY` goes to the
-Tracker (it isn't secret), with `HOST_NAME` and `HOST_URL`; `TRACKER_SIGNING_KEY` goes to the host
-app's secrets, and nowhere else.
+**A key pair**, one per Tracker, of one of three kinds:
+
+- `npm run keys`: Ed25519, version 1. Links are about 500 characters.
+- `npm run keys -- --alg ml-dsa-65`: ML-DSA-65, post-quantum, version 1. Links are about 4,800
+  characters.
+- `npm run keys -- --alg ml-dsa-65-ed25519`: version 2, an ML-DSA-65 key and an Ed25519 key made
+  for it alone. Every link is signed by both and opens only when both signatures verify, so it
+  holds while either algorithm does. Links are about 4,900 characters; `host/sign-in-link.mjs`
+  (below) makes them on Node 24.8 or later.
+
+`HOST_PUBLIC_KEY` goes to the Tracker (it isn't secret), with `HOST_NAME` and `HOST_URL`;
+`TRACKER_SIGNING_KEY` goes to the host app's secrets, and nowhere else. A proxy in front of the
+host app must pass a redirect as long as its links (nginx's `proxy_buffer_size` at 16k does). To
+move a Tracker to a new pair, from Ed25519 to version 2 say, give it the new public key as
+`HOST_PUBLIC_KEY_NEXT` first ([docs/API.md](docs/API.md), "Signing in from the host app").
 
 Making the link is one function, `host/sign-in-link.mjs` (Node's own modules only; copy it):
 
@@ -229,8 +264,10 @@ app.get('/tracker', requireSignIn, (req, res) => {
 });
 ```
 
-Any other language makes the same token: a JWT signed with Ed25519 (`alg: EdDSA`) or ML-DSA-65
-(`alg: ML-DSA-65`, RFC 9964), as the Tracker's key is one or the other, whose claims are
+Any other language makes the same token: a JWT signed as the Tracker's key says, with Ed25519
+(`alg: EdDSA`), with ML-DSA-65 (`alg: ML-DSA-65`, RFC 9964), or, under a version 2 document, with
+both (`alg: ML-DSA-65-Ed25519`, RFC 10073's composite of the two; its test vectors are
+`tests/fixtures/sign-in-v2-vectors.json`), whose claims are
 `aud` (the Tracker's address), `sub`, `name`, `role`, `iat`, `exp` (at most five minutes later), a
 fresh `jti` and, optionally, `email`. [docs/API.md](docs/API.md) is the full contract.
 
@@ -250,8 +287,7 @@ The list is a JSON array:
 
 `id` is a short name of the Tracker's own (lower-case letters, digits and dashes), `name` what
 your team calls it, `url` its `APP_URL`, and `client` true for a Tracker a client's people read.
-Exactly those keys, each id and url once. (`contract`, the id's first name, is still read in place
-of `id`, and such an entry is sent back under it.)
+Exactly those keys, each id and url once. (`contract`, an older name for `id`, is still accepted.)
 
 ### Engineering
 

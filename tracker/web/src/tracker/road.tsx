@@ -53,7 +53,7 @@ const readZoom = (): Zoom => {
 };
 
 /**
- * Goals on the road (the artifact's Gantt): each goal a row on its
+ * Goals on the road (a Gantt chart): each goal a row on its
  * real dates, its bar filled to its progress; opened, a row per task, each a
  * bar on its own dates, arrows joining what waits on what; milestones a row of
  * diamonds (the plan's targets solid, a module's outlined); goals starting
@@ -560,7 +560,7 @@ export function TrackerRoad({ focus }: { focus: { task?: string; goal?: string; 
 /** How far left of its point a label sits (0 to 1): centred, but kept inside the road at either end. */
 const edgeShift = (px: number, width: number) => (px < 70 ? 0 : px > width - 70 ? 1 : 0.5);
 
-/** The zoom's − and +: round, the chips' height, the glyph in the middle (the artifact's `.zstep`). */
+/** The zoom's − and +: round, the chips' height, the glyph in the middle. */
 const ZSTEP: CSSProperties = { ...SMALL_BTN, width: 32, padding: 0, borderRadius: 16, fontSize: 18 };
 
 const Legend = ({ fill, children }: { fill: string; children: string }) => (

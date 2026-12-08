@@ -98,7 +98,7 @@ test('the week tab; the agent’s key shown once; edit, claim, remove and restor
   const pill = one.locator('[data-lt-pill]', { hasText: 'Extra' });
   await expect(pill).toBeVisible();
   expect(inside(await pill.boundingBox(), oneBox), 'the Extra pill stays inside its card').toBe(true);
-  // In progress is striped in its goal's colour, as the artifact draws it.
+  // In progress is striped in its goal's colour.
   expect(await page.locator(`[data-lt-week-clip="${target.id}"]`).evaluate((n) => getComputedStyle(n).backgroundImage)).toContain('repeating-linear-gradient');
   // Today's line is over the cards (on a weekday), and never takes a press.
   if (todayCol <= 4) {

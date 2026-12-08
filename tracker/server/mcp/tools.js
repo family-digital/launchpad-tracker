@@ -6,6 +6,7 @@
 // and the calls refuse the rest anyway. Its arguments are checked against its schema first
 // (`schema.js`), then again by the calls. Node's own modules only.
 import { MODULES } from '../modules.js';
+import { THIS_MACHINE } from '../personalKeys.js';
 import { itemsOf } from '../tracker/model.js';
 import { argumentsRefusal } from './schema.js';
 import { findIn, itemOf, myTasksOf, openAlerts, overviewOf, taskBrief } from './summary.js';
@@ -35,8 +36,30 @@ export function answerOf(status, text) {
   }
 }
 
-/** The Tracker at `url` over the network, as `key`'s person: `{ base, api }` for `createTools`. `fetch` is a test's to give. */
+/**
+ * Why a key may not be sent to the Tracker at `url`, in words, or null: it goes over https, or over plain http to this
+ * machine alone (localhost, 127.0.0.1 or [::1]), so it never crosses the network readable. The session command line
+ * (`src/launchpad_tracker/tracker.py`, `Tracker`) holds the same rule.
+ */
+export function keyAddressRefusal(url) {
+  let parts = null;
+  try {
+    parts = new URL(url);
+  } catch {
+    // Said below, as any other address that isn't a Tracker's.
+  }
+  if (!parts || !['http:', 'https:'].includes(parts.protocol) || !parts.hostname) return `TRACKER_URL should be the Tracker’s address, https://…, not ${JSON.stringify(String(url))}.`;
+  if (parts.protocol === 'http:' && !THIS_MACHINE.includes(parts.hostname)) return `${url} is not https: a key is never sent in the clear. Use its https address.`;
+  return null;
+}
+
+/**
+ * The Tracker at `url` over the network, as `key`'s person: `{ base, api }` for `createTools`. An address a key may
+ * not go to (`keyAddressRefusal`) throws, before any call. `fetch` is a test's to give.
+ */
 export function httpApi({ url, key, fetch = globalThis.fetch }) {
+  const refused = keyAddressRefusal(url);
+  if (refused) throw new Error(refused);
   const base = new URL(url).origin;
   async function api(method, path, body) {
     const res = await fetch(`${base}${path}`, {

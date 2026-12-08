@@ -17,7 +17,7 @@ rest is in the docs.
   the same of `/api/me`'s `abilities`.
 - **Nothing one Tracker's people see names another's**: no other client's name, people or repository
   written into the pages; what a project calls things is its settings.
-- **Tests, two layers for every line**: the rules' unit tests, the calls against real Postgres
+- **Tests, three layers for every line**: the rules' unit tests, the calls against real Postgres
   (`tests/integration`, each suite its own database), and
   the browser flows (`e2e/`, axe on every screenshot, light and dark). `npm run test:coverage`
   holds the server's floor; raise it as coverage rises, never lower it.

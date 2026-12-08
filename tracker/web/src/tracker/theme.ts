@@ -1,12 +1,12 @@
 /**
- * The Tracker's theme: the artifact's colours in a light and a dark set, one CSS variable each.
+ * The Tracker's theme: its colours in a light and a dark set, one CSS variable each.
  * Every part reads its colours from `TT` (a variable's name, never a colour written twice). `TRACKER_THEME_CSS`
  * declares the sets once, and the build writes it as a stylesheet of its own (`virtual:tracker-theme.css`, from
  * `web/vite.config.ts`), so no `<style>` is made in the page: the light set for the whole document (a dialog the
  * Tracker opens outside its page reads the same), the dark set inside the Tracker's page alone (`[data-lt-tracker]`)
  * when the computer is set to dark or the person chose it.
  *
- * Text pairs are WCAG AA in both sets: where the artifact's own pair falls short (its green on its green tint in
+ * Text pairs are WCAG AA in both sets: where a palette's own pair falls short (its green on its green tint in
  * light, its blue on its blue tint in dark), the pill's text has its own token (`goodText`, `accentText`).
  *
  * No JSX and no DOM at import: the build's config imports it.
@@ -120,7 +120,7 @@ ${scope} .lt-out:hover{background:var(--tt-sunk) !important;border-color:var(--t
 
 /**
  * The sets as CSS. Dark is the person's choice (`data-lt-theme="dark"`), or the computer's setting when they chose
- * neither, as the artifact does. What an inline style can't say in dark goes with it: the house's quiet hover
+ * neither. What an inline style can't say in dark goes with it: the house's quiet hover
  * (`.lt-out`), drawn light, becomes the Tracker's sunk ground.
  */
 export const TRACKER_THEME_CSS = `

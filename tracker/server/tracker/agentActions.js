@@ -27,7 +27,7 @@ export function createAgentActions({ trackerStore, store, alerts, now = () => ne
     /** The project's settings: its name, the client, week 1, holds, the plan's dates and any a module adds. */
     project: async () => ok(await store.getProject()),
 
-    /** The daily copy, in the artifact's shape. */
+    /** The daily copy, in the Tracker's export shape (`trackerExport`). */
     export: async () => ok(trackerExport(await trackerStore.getTracker(), now().toISOString(), modules)),
 
     /** One run of the agent recorded: what it read and found, a closed week. */
@@ -37,7 +37,7 @@ export function createAgentActions({ trackerStore, store, alerts, now = () => ne
       return ok(await trackerStore.addTrackerRun(asked.value), 201);
     },
 
-    /** An item added, by the artifact's id if it names one; proposed, unless it is extra done work. */
+    /** An item added, by the id it names if it names one; proposed, unless it is extra done work. */
     async add(kind, body) {
       if (!items.kinds.includes(kind)) return no(400, badKind);
       const asked = parseTrackerItem(kind, body, { creating: true, allowId: true, items });

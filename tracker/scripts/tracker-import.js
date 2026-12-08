@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * The Tracker from one of the claude.ai artifact's daily exports (or a
- * Tracker's own `GET /api/agent/export`), all or nothing, by the same
+ * The Tracker from a Tracker export (another Tracker's `GET /api/agent/export`,
+ * or a plan's, from `scripts/plan-export.js`), all or nothing, by the same
  * implementation as `POST /api/tracker/import` (`importTrackerExport`):
  *
  *   node scripts/tracker-import.js <export.json> --people <people.json> [--replace] [--settings <settings.json>]

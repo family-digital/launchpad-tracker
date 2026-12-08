@@ -203,6 +203,28 @@ def test_token_commands(tmp_path, backend, pki) -> None:
     assert cli(home, "audit", "verify").returncode == 0
 
 
+def test_a_new_token_is_shown_even_when_its_audit_line_cannot_be_written(tmp_path) -> None:
+    (tmp_path / config.AUDIT_FILE).mkdir()  # an audit path that cannot be written
+    done = cli(tmp_path, "token", "new", "--name", "ci", "--all-secrets")
+    assert done.returncode == 1
+    assert "audit line could not be written" in done.stderr
+    token = done.stdout.strip()
+    assert TokenFile(tmp_path / config.TOKENS_FILE).match(token.encode()) == callers.Caller("ci")
+
+
+def test_token_list_survives_a_hand_edited_time(tmp_path) -> None:
+    path = tmp_path / config.TOKENS_FILE
+    new_token(path, "ci", None)
+    new_token(path, "laptop", None)
+    doc = json.loads(path.read_text())
+    doc["tokens"]["ci"]["created"] = "last tuesday"
+    doc["tokens"]["laptop"]["created"] = "2026-12-01T00:00:00"  # no zone
+    path.write_text(json.dumps(doc))
+    done = cli(tmp_path, "token", "list")
+    assert done.returncode == 0, done.stderr
+    assert "last tuesday" in done.stdout and "2026-12-01T00:00:00" in done.stdout
+
+
 # Over HTTP, end to end ---------------------------------------------------------------------------
 
 

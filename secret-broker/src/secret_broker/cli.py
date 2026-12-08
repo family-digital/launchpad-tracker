@@ -19,7 +19,7 @@ import getpass
 import ipaddress
 import os
 import sys
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -291,7 +291,13 @@ def cmd_token(args: argparse.Namespace) -> int:
         if not tokens:
             print("no tokens", file=sys.stderr)
             return 0
-        since = {t.name: datetime.fromisoformat(t.created) for t in tokens.values() if t.created}
+        since = {}
+        for t in tokens.values():
+            try:
+                created = datetime.fromisoformat(t.created)
+            except ValueError:  # a hand-edited time: no "last used" rather than a wrong one
+                continue
+            since[t.name] = created if created.tzinfo else created.replace(tzinfo=UTC)
         used = audit_module.last_seen(home / config.AUDIT_FILE, since)
         rows = [("NAME", "SECRETS", "CREATED", "LAST USED")]
         for t in tokens.values():
@@ -312,7 +318,6 @@ def cmd_token(args: argparse.Namespace) -> int:
     if not args.all_secrets:
         secrets = [name.strip() for name in args.secrets.split(",") if name.strip()]
     token = http_auth.new_token(path, args.name, secrets)
-    audit.record("token new", "ok", caller="cli", token_name=args.name, secrets=secrets or ["*"])
     unknown = [s for s in secrets or [] if policy and s not in policy.secrets]
     if unknown:
         print(f"note: not in the policy (yet): {', '.join(unknown)}", file=sys.stderr)
@@ -321,7 +326,14 @@ def cmd_token(args: argparse.Namespace) -> int:
         "kept;\ngive it to that caller only:",
         file=sys.stderr,
     )
-    print(token)
+    print(token, flush=True)  # before the audit line: the token exists now, and is shown once
+    try:
+        audit.record(
+            "token new", "ok", caller="cli", token_name=args.name, secrets=secrets or ["*"]
+        )
+    except (OSError, AuditError) as err:
+        print(f"secret-broker: the audit line could not be written ({err})", file=sys.stderr)
+        return 1
     return 0
 
 

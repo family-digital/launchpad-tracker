@@ -19,10 +19,11 @@ or a commit message, contains:
 - a public IPv4 address (documentation, private, loopback and link-local ranges are allowed);
 - a cloud resource id shaped like an instance, volume or network id.
 
-The project's own name, "Launchpad Tracker" (and its words alone), the licensor's legal name, its
-website's domain (as a whole host name) and its published security mailbox are allowed, even when
-a word of them is on a private list. A line marked ``leak-check: allow-pattern`` is exempt from the
-pattern rules (never from the private terms).
+The licensor's legal name, its website's domain (as a whole host name), its published security
+mailbox, and the GitHub addresses (`owner/name`, as a whole name) of this repository and of
+secret-broker, which it links to, are allowed, even when a word of them is on a private list. A
+line marked ``leak-check: allow-pattern`` is exempt from the pattern rules (never from the private
+terms).
 
 Usage:
     python3 tools/leak_check.py                  # every tracked and untracked, not ignored, file
@@ -113,6 +114,13 @@ ALLOWED_RUNS: tuple[tuple[str, ...], ...] = (tuple(TOKEN.findall(LICENSOR.lower(
 # where a "." and a letter or digit come right before or after them, so the website's subdomains
 # and other domains that share a word with it stay forbidden.
 ALLOWED_DOMAINS: tuple[tuple[str, ...], ...] = (tuple(TOKEN.findall(LICENSOR_DOMAIN)),)
+# Repositories on GitHub, as `owner/name`: this one, and secret-broker, which moved out of it and
+# which its documents link to. Allowed the same way, but only as the whole name: not where a "-"
+# or "_" and a letter or digit come right before or after, so other repositories stay forbidden.
+REPOSITORIES = ("family-digital/launchpad-tracker", "family-digital/secret-broker")
+ALLOWED_REPOSITORIES: tuple[tuple[str, ...], ...] = tuple(
+    tuple(TOKEN.findall(r)) for r in REPOSITORIES
+)
 # Mailboxes that are published as an organization's contact, not a person's address: the
 # licensor's security mailbox, which SECURITY.md names, and the GitHub service addresses that
 # GitHub's bots write in commit trailers (Dependabot's `Signed-off-by`).
@@ -171,25 +179,30 @@ def normalize(term: str) -> str:
     return " ".join(TOKEN.findall(term.lower()))
 
 
-def _inside_host_name(text: str, start: int, end: int) -> bool:
-    """Whether text[start:end] continues a longer dotted name on either side."""
+def _continued(text: str, start: int, end: int, joiners: str) -> bool:
+    """Whether text[start:end] runs on into a longer name: one of `joiners` and a letter or digit
+    right before or right after it ("." for a host name)."""
     before = text[max(0, start - 2) : start]
     after = text[end : end + 2]
-    return (len(before) == 2 and before[1] == "." and before[0].isalnum()) or (
-        len(after) == 2 and after[0] == "." and after[1].isalnum()
+    return (len(before) == 2 and before[1] in joiners and before[0].isalnum()) or (
+        len(after) == 2 and after[0] in joiners and after[1].isalnum()
     )
 
 
 def allowed_positions(text: str, spans: list[tuple[int, int]], tokens: list[str]) -> set[int]:
     """The positions of tokens that are part of an allowed run."""
     covered: set[int] = set()
-    runs = [(run, False) for run in ALLOWED_RUNS] + [(run, True) for run in ALLOWED_DOMAINS]
-    for run, whole_host in runs:
+    runs = (
+        [(run, "") for run in ALLOWED_RUNS]
+        + [(run, ".") for run in ALLOWED_DOMAINS]
+        + [(run, "-_") for run in ALLOWED_REPOSITORIES]
+    )
+    for run, joiners in runs:
         n = len(run)
         for i in range(len(tokens) - n + 1):
             if tuple(tokens[i : i + n]) != run:
                 continue
-            if whole_host and _inside_host_name(text, spans[i][0], spans[i + n - 1][1]):
+            if joiners and _continued(text, spans[i][0], spans[i + n - 1][1], joiners):
                 continue
             covered.update(range(i, i + n))
     return covered

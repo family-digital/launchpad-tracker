@@ -158,8 +158,7 @@ can be read, `push` links it
 shows its page's path, unlinked.
 
 When an agent must call an API that needs a credential (a cloud API, a vendor's status endpoint),
-run the repository's [secret-broker](../../secret-broker/) so the credential never enters the
-agent's context.
+run [secret-broker](https://github.com/family-digital/secret-broker) so the credential never enters the agent's context.
 
 ## How to test it worked
 

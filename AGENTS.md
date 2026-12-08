@@ -30,8 +30,8 @@ gives the order.
 With Claude Code, the same prompts are skills in [.claude/skills/](.claude/skills/)
 (`pqc-inventory-repo`, `pqc-plan`, `pqc-verify`, ...); each only points to its prompt.
 
-When a prompt needs a credential to call an API, use the repository's
-[secret-broker](secret-broker/) if the person runs it, so the value never enters your context.
+When a prompt needs a credential to call an API, use
+[secret-broker](https://github.com/family-digital/secret-broker) if the person runs it, so the value never enters your context.
 
 ## Changing this repository
 

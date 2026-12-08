@@ -928,3 +928,21 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
   the approval, and the review of the policy is the check that holds against whoever builds the
   image.
 - **Reversible:** Yes.
+
+### This repository no longer carries secret-broker; it links to its own repository
+- **What:** The `secret-broker/` folder is deleted. The README, AGENTS.md, CONTRIBUTING.md,
+  SECURITY.md and the post-quantum template's pages and prompts link to
+  https://github.com/family-digital/secret-broker instead, and broker security reports go to that
+  repository's SECURITY.md. The three broker CI jobs and its Dependabot entry are gone; the check
+  that every Action is pinned by commit SHA moved to the `repo` job; the ruleset no longer requires
+  `secret-broker (Python 3.12)` and `secret-broker (Python 3.14)`. The leak check allows the whole
+  names `family-digital/launchpad-tracker` and `family-digital/secret-broker`, as the broker
+  repository's check does, so a maintainer's private list does not flag the new links; its
+  docstring no longer claims an allowance for "Launchpad Tracker" that the code never had. The
+  broker's earlier entries above stay as history; their paths are those of this repository before
+  the move.
+- **Why:** Rollins asked on 2026-12-08 to pull the broker out of this repository and make its own
+  repository public. Two copies would drift, and broker reports and fixes belong in one place.
+  This change merges just before the new repository is made public, in the order he gave, so its
+  links fail for those few minutes only.
+- **Reversible:** Yes: restore the folder from 21b4c25, or link to a release of the new repository.

@@ -19,9 +19,10 @@ and pushes a template's plan into one.
 
 The first template is **[post-quantum migration](templates/pqc-migration/)**: moving a system's
 public-key cryptography (RSA, elliptic curves) to the NIST post-quantum standards, highest risk
-first, with your own AI agent or by hand. The repository also carries
-**[secret-broker](secret-broker/)**, an MCP server that lets an agent call a backend that needs a
-secret without the secret ever reaching the model, the agent harness or the tool results.
+first, with your own AI agent or by hand. A sister project in a repository of its own,
+**[secret-broker](https://github.com/family-digital/secret-broker)**, is an MCP server that lets
+an agent call a backend that needs a secret without the secret ever reaching the model, the agent
+harness or the tool results.
 
 > The templates also work without the Tracker: every prompt, page and tool under `templates/` is
 > plain files you can use on their own.
@@ -33,7 +34,7 @@ secret without the secret ever reaching the model, the agent harness or the tool
 - Anyone who wants a worked example of a template, to write one for their own kind of project
   (see [templates/README.md](templates/README.md)).
 - Teams that let agents call internal APIs and want the credentials kept out of the model's
-  context ([secret-broker/](secret-broker/)).
+  context ([secret-broker](https://github.com/family-digital/secret-broker), a repository of its own).
 
 ## Start in ten minutes: the post-quantum template
 
@@ -93,7 +94,6 @@ secret without the secret ever reaching the model, the agent harness or the tool
 | [`templates/`](templates/) | Templates. [`README.md`](templates/README.md) says what a template is and how to write one |
 | [`templates/pqc-migration/`](templates/pqc-migration/) | The post-quantum migration template: recommendations, prompts, playbook, plan, inventory schema and tools |
 | [`templates/_blank/`](templates/_blank/) | An empty template that shows the layout |
-| [`secret-broker/`](secret-broker/) | MCP server that keeps secrets away from the model |
 | `.claude/skills/` | Thin Claude Code wrappers around the template prompts |
 | [`AGENTS.md`](AGENTS.md) | How any agent should use the prompts and work in this repository |
 | [`tools/`](tools/) | Repository checks, including the leak check that runs before every commit and in CI |
@@ -106,7 +106,6 @@ uv run pytest                    # the command line's tests, the template tools'
 uv run ruff check . && uv run ruff format --check .
 uv run launchpad-tracker --help  # the command line, under its name
 python3 tools/leak_check.py      # also runs as a pre-commit hook: git config core.hooksPath .githooks
-(cd secret-broker && uv sync --locked && uv run pytest)
 ```
 
 The Tracker, from `tracker/` (Node 24 or later, and Docker for its tests' Postgres 18):

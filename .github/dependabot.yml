@@ -14,13 +14,6 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-  # secret-broker: uv.lock, its runtime packages, the aws extra and the build backend (the `build` group).
-  - package-ecosystem: uv
-    directory: /secret-broker
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
   - package-ecosystem: npm
     directory: /tracker
     schedule:

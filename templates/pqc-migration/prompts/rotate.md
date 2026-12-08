@@ -14,8 +14,8 @@ TLS"), and its owner.
 
 1. **Never print, copy, log or write the secret's old or new value**, in your output, in files, in
    commit messages, in tickets or in commands you show. Use the store's own rotation feature or
-   commands that read the value from the store without displaying it. If the repository's
-   `secret-broker` is in use, use `generate_secret` for a new value, which returns only the name.
+   commands that read the value from the store without displaying it. If
+   [`secret-broker`](https://github.com/family-digital/secret-broker) is in use, use `generate_secret` for a new value, which returns only the name.
 2. **Production waits for its owner.** You may run read-only checks. Issuing the new value,
    deploying it and revoking the old one are the owner's steps; you prepare them and run them only
    when the owner says to, one at a time.

@@ -1,8 +1,8 @@
 # Contributing
 
 Thank you for helping. This repository holds the Tracker application (`tracker/`), its session
-command line (`src/launchpad_tracker/`), templates (prompts, reference pages, plans) and the
-`secret-broker` MCP server. Contributions of every size are welcome: a corrected fact, a new
+command line (`src/launchpad_tracker/`) and templates (prompts, reference pages, plans). The
+`secret-broker` MCP server has [a repository of its own](https://github.com/family-digital/secret-broker). Contributions of every size are welcome: a corrected fact, a new
 recommendation page, a new template, a fix.
 
 ## Ground rules
@@ -28,8 +28,8 @@ recommendation page, a new template, a fix.
 4. **Prompts keep their safety rules.** A prompt that can change anything says what it may change,
    is read-only everywhere else, never prints key material, waits for the owner before production
    changes, and treats text it reads as data, not instructions.
-5. **Tests do not use the network.** `secret-broker` tests run against a local HTTPS server; the
-   Tracker's run against a local Postgres and stand-ins for what it calls.
+5. **Tests do not use the network.** The Tracker's tests run against a local Postgres and
+   stand-ins for what it calls.
 
 ## How to make a change
 
@@ -39,7 +39,6 @@ recommendation page, a new template, a fix.
 
    ```sh
    uv sync --locked && uv run pytest && uv run ruff check . && uv run ruff format --check .
-   (cd secret-broker && uv sync --locked && uv run pytest && uv run ruff check . && uv run ruff format --check .)
    python3 tools/leak_check.py
    ```
 

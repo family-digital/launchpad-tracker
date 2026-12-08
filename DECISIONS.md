@@ -337,12 +337,16 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
   updates; and the broker needs nothing from outside its folder.
 - **Reversible:** Yes.
 
-### Dependabot waits 7 days before proposing a new action or broker package
-- **What:** `cooldown: default-days: 7` on the `github-actions` entry and on the `uv` entry for
-  `/secret-broker`. Security updates are not delayed. Both ecosystems support it (verified
-  2026-12-08, https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference).
+### Dependabot waits 7 days before proposing any new release
+- **What:** `cooldown: default-days: 7` on every entry of `.github/dependabot.yml`: GitHub Actions,
+  both `uv` entries (the root and `/secret-broker`), the Tracker's `npm` packages, its `docker`
+  base images and the `docker-compose` pins. Security updates are not delayed. Every one of these
+  ecosystems supports `default-days` (verified 2026-12-08,
+  https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference).
+  First set for actions and the broker alone; widened the same day to the rest.
 - **Why:** A malicious release of a package or an action is often found and withdrawn within days.
-  Waiting keeps it out of the broker, which runs beside credentials, and out of CI.
+  Waiting keeps it out of the broker, which runs beside credentials, out of the Tracker, which
+  holds people's sessions and agents' keys, and out of CI.
 - **Reversible:** Yes.
 
 ### CI fails on an action not pinned by commit SHA

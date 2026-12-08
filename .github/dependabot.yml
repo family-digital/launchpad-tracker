@@ -12,6 +12,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   # secret-broker: uv.lock, its runtime packages, the aws extra and the build backend (the `build` group).
   - package-ecosystem: uv
     directory: /secret-broker
@@ -23,10 +25,14 @@ updates:
     directory: /tracker
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: docker
     directory: /tracker
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   # The images the compose files pin by digest (Postgres): the root's compose.yml, a Tracker on your own machine,
   # and tracker/deploy/, one machine behind a TLS proxy and the tests' Postgres.
   - package-ecosystem: docker-compose
@@ -35,3 +41,5 @@ updates:
       - /tracker/deploy
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7

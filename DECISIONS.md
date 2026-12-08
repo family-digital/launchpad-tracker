@@ -1067,3 +1067,68 @@ requests that fixed them name each one:
   network, not its own loopback, and without the header it can't tell the call came over https, so it refuses agents', sessions' and the
   collector's keys. nginx doesn't send the header unless told, and the docs never said so.
 - **Reversible:** Yes: documentation only.
+
+### An Engineering read checks `q` is a string, and takes `q=` as no words
+- **What:** `parseEngQuery` (`tracker/server/eng.js`) checks `q` with `typeof` before it reads its
+  length. `q` given empty is now no words, as every other parameter given empty is left out,
+  where it was a `400`; given twice (`?q=a&q=b`, which Express reads as an array) it is still a
+  `400`. `docs/API.md` says so for every Engineering read's parameters. Unit and integration
+  tests cover an empty `q`, `q` and `login` given twice, and an object.
+- **Why:** CodeQL alert 1 (`js/type-confusion-through-parameter-tampering`, critical): `q.length`
+  was read behind a helper that already refused an array, but the scanner can't see that through
+  a call, and the same helper refused an empty `q` by accident. A plain type check says what is
+  meant to a reader and to the scanner.
+- **Reversible:** Yes.
+
+### At most 20 Google sign-ins wait on Google at once, and every way in is rate-limited at the proxy
+- **What:** `GET /sign-in/google/callback`, once its flow, state and code pass, runs the sign-in
+  under `atOnce(GOOGLE_AT_ONCE)` (`tracker/server/google.js`, 20). While 20 are waiting on
+  Google, another lands on `/sign-in-failed` at once and Google isn't asked; the refusal is logged
+  once when it starts. `googleClient.discover()` shares one fetch among the calls made while it
+  runs, and keeps no failed one. The README's nginx limit now covers `/sign-in`,
+  `/sign-in/google` and its callback as well as `/api/sign-in/*` (one regex location, checked
+  against nginx), and says a cluster's ingress should do the same.
+- **Why:** CodeQL alerts 3 and 4 (`js/missing-rate-limiting`). The flow's cookie is checked
+  against the state alone, so one flow's callback could be sent again and again, each one a call
+  to Google's token endpoint with the client's secret and up to ten seconds held open; and while
+  discovery was cold or Google down, every start asked Google again. The app now bounds what it
+  can alone, as the password queue does; only the proxy sees the caller's address, so the
+  per-address limit stays there, and the README named only `/api/sign-in/*`.
+- **Reversible:** Yes: one constant, and documentation.
+
+### CodeQL's first alerts, each fixed or dismissed with its reason
+- **What:** The ten alerts CodeQL raised when it was turned on are settled. Fixed and closed by the
+  rescan of `main`: 1, above. Dismissed, each with its reason in the alert:
+  - **2** `js/missing-rate-limiting`, `server/app.js`, the pages' fallback route (won't fix): it
+    sends the one built `index.html` after checking it exists, as `express.static` does for every
+    asset; it takes no input to the file system and signs no one in. Request rates are the TLS
+    proxy's to limit, and the local default listens on 127.0.0.1 alone.
+  - **3** `js/missing-rate-limiting`, `server/googleRoutes.js`, `/sign-in/google` (won't fix): it
+    makes three random values and a redirect, and calls Google only for discovery, kept for an
+    hour and fetched once for every call waiting on it. The per-address limit is the proxy's, which
+    the README now sets on this path.
+  - **4** `js/missing-rate-limiting`, `server/googleRoutes.js`, the callback (won't fix): bounded
+    in the app, as above (20 waiting on Google at once), with the per-address limit at the proxy.
+    CodeQL recognizes only rate-limiting packages, not a bound the app keeps itself.
+  - **5** `js/missing-rate-limiting`, `server/routes.js`, the host app's `/sign-in` (won't fix): a
+    forged link costs one signature check (about 0.1 ms with a version 2 key, less with one key),
+    and the database is read only when the signature holds; a good link opens once. The proxy's
+    limit now covers `/sign-in`.
+  - **6** `js/clear-text-storage-of-sensitive-data`, `server/googleRoutes.js`, the flow's cookie
+    (false positive): it holds one sign-in's random `state`, `nonce` and PKCE verifier, which the
+    browser running the flow must carry until Google sends it back. It is HttpOnly,
+    SameSite=Lax, `__Host-` and Secure over HTTPS, lives ten minutes and is cleared at the
+    callback; a code can't be exchanged without the client's secret, which never leaves the
+    server. No password, session or personal data is in it.
+  - **7** `js/insufficient-key-size`, `tests/ways-in.test.js` (used in tests): the 1024-bit RSA key
+    is made to check that the Tracker refuses Google keys under 2048 bits; nothing is signed with it.
+  - **8** and **10** `js/incomplete-sanitization`, `tests/sign-in-v2.test.js` (used in tests): the
+    test adds a second `"v"` member after a key document's first brace on purpose, to check that
+    a member named twice is refused; only the first brace is meant to change.
+  - **9** `js/incomplete-sanitization`, `tests/sign-in-v2.test.js` (used in tests): it builds the
+    expected message's pattern from messages written in the test, none with a backslash or any
+    pattern character but the parentheses it escapes, so the pattern is exactly the text.
+- **Why:** CodeQL was turned on for the public repository; an alert left open says nothing about
+  whether it was looked at, and dismissing one without a reason hides the look. CodeQL keeps its
+  query suite; the false positives are dismissed one by one rather than by turning a query off.
+- **Reversible:** Yes: a dismissed alert can be reopened.

@@ -212,7 +212,8 @@ but no Google setting may be set alone). OpenID Connect's authorization code flo
   `GOOGLE_ADMINS` is optional and is best left empty: admins are set in People on each Tracker.
   The name is Google's on every sign-in; an email is kept on a person who has none and no one else
   holds, and never replaces one they have. Then a `303` to `next` with the session, as the host's
-  link; any failure is the same `/sign-in-failed`.
+  link; any failure is the same `/sign-in-failed`. While 20 sign-ins are already waiting on
+  Google, a callback with a state and a code fails at once in the same way, and Google isn't asked.
 
 ## Invites and emailed links
 
@@ -816,7 +817,8 @@ included). Each takes:
   says what it left out: `dropped: { provider: "client", lines, usd }` (`null` in the project
   view).
 
-A wrong question is a `400` in words. Every answer carries `range: { from, to, days }`, `project`
+A parameter given empty is one left out, and one given twice is a wrong question. A wrong
+question is a `400` in words. Every answer carries `range: { from, to, days }`, `project`
 (`null` for every project) and **`gaps`**: where the range goes past what a source's data covers,
 `[{ "source": "claude_usage", "months": ["2026-09"] }]`. A source's gap is a month of the range
 with no `eng_coverage` row for it, or a row of level `none`; a source never described has no

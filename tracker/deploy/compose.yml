@@ -12,8 +12,8 @@
 # proxy (Caddy, nginx, a load balancer) serves it at APP_URL. The proxy sets
 # `X-Forwarded-Proto: https` on every call it passes on (nginx:
 # `proxy_set_header X-Forwarded-Proto https;`), or agents' and sessions' keys
-# are refused, and rate-limits /api/sign-in/* by address (README.md, "On one
-# machine"). Postgres keeps its data in the `tracker-data` volume and is
+# are refused, and rate-limits every way in (/sign-in, /sign-in/google and
+# /api/sign-in/*) by address (README.md, "On one machine"). Postgres keeps its data in the `tracker-data` volume and is
 # reachable from the app alone.
 name: tracker
 

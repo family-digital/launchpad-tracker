@@ -338,6 +338,7 @@ test('PRs: those opened or merged in the range, newest first, by project, person
   assert.ok(found.rows.some((r) => r.repo === first.repo && r.number === 1), JSON.stringify(found.rows.slice(0, 2)));
   assert.equal((await read(company, admin, `/api/eng/prs?${RANGE}&q=search-api`)).rows.length, 40);
   assert.equal((await read(company, admin, `/api/eng/prs?${RANGE}&q=100%25`)).rows.length, 0, 'a % is a %, not anything');
+  assert.equal((await read(company, admin, `/api/eng/prs?${RANGE}&q=`)).rows.length, 400, 'no words is every PR, as when q is left out');
   assert.equal((await read(company, admin, `/api/eng/prs?from=2026-11-25&to=2026-11-30`)).rows.length, 0);
   // Its day is the Eastern day it was merged: noon Eastern on Nov 24 is in a range that ends then.
   assert.equal((await read(company, admin, '/api/eng/prs?from=2026-11-24&to=2026-11-24')).rows.length, PRS.filter((p) => p.merged_at.startsWith('2026-11-24')).length);
@@ -634,6 +635,9 @@ test('a read that asks wrongly is refused in words', async () => {
   await refuse(`${RANGE}&login=a%20b`, ENG_SAYS.login);
   await refuse(`${RANGE}&view=all`, ENG_SAYS.view);
   await refuse(`${RANGE}&q=${'x'.repeat(201)}`, ENG_SAYS.q);
+  // A parameter given twice comes as a list, not words: refused, never read as one.
+  await refuse(`${RANGE}&q=rook&q=rainier`, ENG_SAYS.q);
+  await refuse(`${RANGE}&login=mateo&login=rina`, ENG_SAYS.login);
   // Nothing sent yet: every sum is nothing, said as such.
   const empty = await read(company, admin, `/api/eng/summary?${RANGE}`);
   assert.deepEqual([empty.costs.total, empty.velocity.people, empty.freshness.eng_costs, empty.projects], [0, 0, null, []]);

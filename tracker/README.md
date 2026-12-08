@@ -186,15 +186,18 @@ with, but not sell a service whose value is mostly this software, hosting includ
      cert-manager certificate. The app reaches its Postgres over TLS alone: cert-manager makes
      the namespace's own CA and the server's certificate; TLS 1.3 and the hybrid post-quantum
      X25519MLKEM768 alone; the app checks the certificate and its name (`verify-full`).
-     cert-manager must be in the cluster.
+     cert-manager must be in the cluster. The ingress controller should rate-limit every way in by
+     the caller's address, as the proxy on one machine does (below).
    - **On one machine**: `deploy/compose.yml` with `deploy/tracker.env` (from
      `deploy/tracker.env.example`), behind the machine's TLS proxy, which serves it at `APP_URL`.
      The proxy must set `X-Forwarded-Proto: https` on every call it passes on, replacing any the
      caller sent: the Tracker takes an agent's, a session's and the collector's keys only from a
      call that came over https, and without the header it can't tell, so it refuses them. nginx
-     doesn't send it unless told. The proxy should also rate-limit `/api/sign-in/*` by the caller's
-     address: the Tracker counts wrong tries by email, and turns sign-ins away (`503`) while too
-     many are already waiting, but only the proxy sees one address trying many emails. With nginx:
+     doesn't send it unless told. The proxy should also rate-limit every way in by the caller's
+     address: `/sign-in` (the host app's link), `/sign-in/google` and its callback, and
+     `/api/sign-in/*`. The Tracker counts wrong tries by email, turns password sign-ins away
+     (`503`) while too many are already waiting, and fails a Google sign-in at once while 20 are
+     waiting on Google, but only the proxy sees one address trying again and again. With nginx:
 
      ```nginx
      # In http { }: from one address, about ten sign-in calls a minute, with a burst of ten.
@@ -206,7 +209,8 @@ with, but not sell a service whose value is mostly this software, hosting includ
          proxy_set_header Host $host;
          proxy_set_header X-Forwarded-Proto https;
      }
-     location /api/sign-in/ {
+     # /sign-in, /sign-in/google, its callback and /api/sign-in/* (not the page /sign-in-failed).
+     location ~ ^/(api/)?sign-in(/|$) {
          limit_req zone=tracker_sign_in burst=10 nodelay;
          proxy_pass http://127.0.0.1:3000;
          proxy_set_header Host $host;

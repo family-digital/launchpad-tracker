@@ -12,7 +12,9 @@
 //
 // With `user` set, authorize answers at once (a test's flow); without it, it
 // shows a form to pick who signs in (a browser test fills it). `claims` adds to
-// or replaces the next ID token's claims (a test of a token gone wrong).
+// or replaces the next ID token's claims (a test of a token gone wrong). With
+// `hold` set (a promise), the token endpoint counts each request and answers it
+// once `hold` settles (a test of sign-ins waiting on Google).
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { createServer } from 'node:http';
 
@@ -24,7 +26,7 @@ export async function oidcStandIn({ clientId, clientSecret, host = '127.0.0.1' }
   const kid = randomBytes(6).toString('hex');
   const jwk = { ...publicKey.export({ format: 'jwk' }), kid, use: 'sig', alg: 'RS256' };
   const codes = new Map();
-  const standIn = { url: '', user: null, claims: {}, requests: [], keyFetches: 0, close: null, kid };
+  const standIn = { url: '', user: null, claims: {}, hold: null, requests: [], keyFetches: 0, close: null, kid };
 
   const idToken = (grant) => {
     const now = Math.floor(Date.now() / 1000);
@@ -83,6 +85,7 @@ export async function oidcStandIn({ clientId, clientSecret, host = '127.0.0.1' }
     if (url.pathname === '/token' && req.method === 'POST') {
       const params = await readBody(req);
       standIn.requests.push({ path: '/token', params: { ...params, client_secret: params.client_secret ? '(given)' : undefined } });
+      if (standIn.hold) await standIn.hold;
       const held = codes.get(params.code);
       codes.delete(params.code);
       const verified = held && createHash('sha256').update(params.code_verifier ?? '').digest('base64url') === held.challenge;

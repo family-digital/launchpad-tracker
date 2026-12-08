@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cameOverPlainHttp } from '../server/personalKeys.js';
+import { cameOverPlainHttp, namesThisMachine } from '../server/personalKeys.js';
 
 test('a call came over plain http when the proxy says so, or when no proxy and not this machine', () => {
   const cases = [
@@ -24,4 +24,16 @@ test('a call came over plain http when the proxy says so, or when no proxy and n
     [{}, true],
   ];
   for (const [call, plain] of cases) assert.equal(cameOverPlainHttp(call), plain, JSON.stringify(call));
+});
+
+test('a Host names this machine: localhost, 127.0.0.1 or [::1], any case and any port or none; nothing else does', () => {
+  for (const host of ['localhost', 'localhost:3000', 'LocalHost:3000', '127.0.0.1', '127.0.0.1:3000', '[::1]', '[::1]:3000', '[0:0:0:0:0:0:0:1]:3000', '127.1:3000']) {
+    assert.equal(namesThisMachine(host), true, host);
+  }
+  // An address on the network, a name of the machine's own, a made-up name, a name that only starts like one, and a
+  // Host of any other shape: a caller across the network names one of these.
+  for (const host of ['192.0.2.10', '192.0.2.10:3000', '[2001:db8::1]:3000', 'tracker.example.com', 'made-up', 'localhost.example.com', 'localhost.', '127.0.0.2:3000', '[::ffff:127.0.0.1]:3000',
+    'localhost:3000@192.0.2.10', 'localhost/x', 'localhost#x', 'localhost:', 'localhost:99999', '::1', ' localhost', '', undefined, null, 3000]) {
+    assert.equal(namesThisMachine(host), false, String(host));
+  }
 });

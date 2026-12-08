@@ -61,6 +61,7 @@ import {
   weekTitle,
   type Calendar,
   type RulesPart,
+  pageOf,
 } from './tracker.ts';
 import type { AddedList } from './project-settings.ts';
 
@@ -599,4 +600,23 @@ test('where the weekday agent isn’t set up, its empty parts say so and never w
   assert.equal(on.extra, 'Nothing: every merge matched a task.');
   assert.equal(on.targets, 'The agent drafts them from Monday’s meeting summary under “Proposed by Claude”.');
   assert.equal(on.proposed, waiting.proposed);
+});
+
+test('a task’s page: its link, what it says without one, or a template’s page path pushed without the folder’s address, as text', () => {
+  // Linked: what it says, else "Pull request".
+  assert.deepEqual(pageOf(task('a', { url: 'https://git.example.com/acme/pull/7', src: 'acme#7' })), { href: 'https://git.example.com/acme/pull/7', text: 'acme#7' });
+  assert.deepEqual(pageOf(task('a', { url: 'https://git.example.com/acme/pull/7' })), { href: 'https://git.example.com/acme/pull/7', text: 'Pull request' });
+  // A link pushed against the folder's address wins over the path it was read from.
+  assert.deepEqual(
+    pageOf(task('a', { url: 'https://templates.example.com/pqc/playbook.md#wave-0', src: 'playbook.md', queue: { id: 'q1', reference: 'playbook.md', url: 'playbook.md#wave-0' } })),
+    { href: 'https://templates.example.com/pqc/playbook.md#wave-0', text: 'playbook.md' },
+  );
+  assert.deepEqual(pageOf(task('a', { src: 'From the plan' })), { href: null, text: 'From the plan' });
+  // Pushed without --base-url: the page's path in the template's folder, never a link.
+  assert.deepEqual(pageOf(task('a', { queue: { id: 'q1', reference: 'recommendations/04-ssh.md', url: 'recommendations/04-ssh.md' } })), { href: null, text: 'recommendations/04-ssh.md' });
+  assert.deepEqual(pageOf(task('a', { queue: { id: 'q1', url: ' playbook.md#wave-0 ' } })), { href: null, text: 'playbook.md#wave-0' }, 'a relative url, with no reference');
+  // Nothing that isn't a path in the folder: an address, a path from the root, a fragment alone, spaces, not text.
+  for (const queue of [{}, { reference: '' }, { url: 'https://templates.example.com/x.md' }, { url: 'javascript:alert(1)' }, { reference: '/etc/passwd' }, { url: '#wave-0' }, { reference: 'two words.md' }, { reference: 42 }, { reference: 'x'.repeat(501) }]) {
+    assert.equal(pageOf(task('a', { queue })), null, JSON.stringify(queue).slice(0, 60));
+  }
 });

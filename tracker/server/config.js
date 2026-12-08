@@ -7,6 +7,7 @@ import { ENG_PROJECT_RE, engNamesOf, engTimeZoneOf } from './eng.js';
 import { readModuleConfig } from './modules.js';
 import { optionalImport } from './optional.js';
 import { TRACKER_MODES, emailOf } from './people.js';
+import { THIS_MACHINE } from './personalKeys.js';
 import { HYBRID, algorithmOf, namesOnce } from './signIn.js';
 import { parseTrackerLinks } from './trackerLinks.js';
 
@@ -329,14 +330,12 @@ export function readTls(env) {
   return { value: { plainHttp, tls: certFile ? Object.freeze({ port, certFile, keyFile }) : null } };
 }
 
-/** The names this machine goes by in an address, as a URL's `hostname` gives them. */
-const THIS_MACHINE = ['localhost', '127.0.0.1', '[::1]'];
-
 /**
  * Whether this machine alone reaches the Tracker (`LOCAL_ONLY`, `yes` or `no`, `no` when left out): one run on
- * someone's own machine, its port bound to 127.0.0.1, as the repository's compose.yml runs it. No call to it crosses
- * the network, so a key that works unattended (a session's, an agent's, the collector's) is taken over plain HTTP from
- * any address: in a container, this machine's calls come from the container network's gateway, not loopback. Only
+ * someone's own machine, its port bound to 127.0.0.1, as the repository's compose.yml runs it. A key that works unattended (a
+ * session's, an agent's, the collector's) is then taken over plain HTTP from any address, so long as the call names
+ * this machine in its `Host` (server/personalKeys.js, `namesThisMachine`): in a container, this machine's calls come
+ * from the container network's gateway, not loopback, and a call from across the network names another address. Only
  * where `APP_URL` is plain HTTP on this machine (`appUrl`, null when it is missing and named already).
  */
 export function readLocalOnly(env, appUrl) {

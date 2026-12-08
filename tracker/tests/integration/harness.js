@@ -41,7 +41,7 @@ process.env.LOG_LEVEL ??= 'error';
  * the ones a suite runs, each by its name: `async ({ config, db, base }) =>` its running part
  * (`own`, by its name), its settings put in `config.modules` by it.
  */
-export async function startTracker(name, { sessionHours = 12, slackWebhookUrl = null, google = null, mail = null, modules = MODULES, start = {}, passwordThrottle, passwordQueue, mcpLimit, mode = 'project', engProject = null, engNames = NAMES, engTimeZone = DEFAULT_ENG_TIME_ZONE, help = null, hostSignsIn = true, trackerLinks = null, hostKey = 'ed25519', hostKeyNext = null, hostless = false, localOnly = false, now } = {}) {
+export async function startTracker(name, { sessionHours = 12, slackWebhookUrl = null, google = null, mail = null, modules = MODULES, start = {}, passwordThrottle, passwordQueue, mcpLimit, googleAtOnce, mode = 'project', engProject = null, engNames = NAMES, engTimeZone = DEFAULT_ENG_TIME_ZONE, help = null, hostSignsIn = true, trackerLinks = null, hostKey = 'ed25519', hostKeyNext = null, hostless = false, localOnly = false, now } = {}) {
   const dbName = `pm_test_${name}_${randomBytes(4).toString('hex')}`;
   const adminUrl = new URL(TEST_DATABASE_URL);
   const admin = new pg.Client(adminUrl.href);
@@ -108,7 +108,7 @@ export async function startTracker(name, { sessionHours = 12, slackWebhookUrl = 
   config.modules = {};
   const own = {};
   for (const [module, starts] of Object.entries(start)) own[module] = await starts({ config, db, base });
-  const app = createApp({ config, db, store, trackerStore, alerts, modules, own, passwordThrottle, passwordQueue, mcpLimit, ...(now ? { now } : {}) });
+  const app = createApp({ config, db, store, trackerStore, alerts, modules, own, passwordThrottle, passwordQueue, mcpLimit, googleAtOnce, ...(now ? { now } : {}) });
   server.on('request', app);
 
   /** A link the host would make, for whoever and wherever a test names. */

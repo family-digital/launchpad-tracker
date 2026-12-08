@@ -1,9 +1,9 @@
 // Google's side of signing in, the I/O (`google.js` holds the rules): its
 // discovery document, its signing keys (JWKS) and the code exchange. Every
 // address comes from discovery under GOOGLE_ISSUER, so a test's stand-in
-// speaks the same protocol on its own port. Discovery is kept for an hour; the
-// keys until a token names one they don't hold, then fetched again at most
-// once a minute (Google rotates them).
+// speaks the same protocol on its own port. Discovery is kept for an hour, and
+// fetched once for every call waiting on it; the keys until a token names one
+// they don't hold, then fetched again at most once a minute (Google rotates them).
 import { rsaKeyOf } from './google.js';
 
 const DISCOVERY_MS = 60 * 60 * 1000;
@@ -16,6 +16,8 @@ const googleSaid = (why) => Object.assign(new Error(why), { name: 'GoogleError' 
 /** Google's side for `google` (config's `{ issuer, clientId, clientSecret }`); `fetch` and `now` for tests. */
 export function createGoogleClient(google, { fetch = globalThis.fetch, now = () => Date.now() } = {}) {
   let discovery = null;
+  // The fetch of discovery under way, if one is: calls made meanwhile wait for it rather than each asking Google.
+  let discovering = null;
   let keys = { at: -Infinity, byKid: new Map() };
 
   const getJson = async (url, init = {}) => {
@@ -30,13 +32,18 @@ export function createGoogleClient(google, { fetch = globalThis.fetch, now = () 
     return body;
   };
 
-  /** The issuer's discovery document: its issuer and endpoints. */
+  /** The issuer's discovery document: its issuer and endpoints. A failed fetch is kept by no one: the next call asks again. */
   async function discover() {
     if (discovery && now() - discovery.at < DISCOVERY_MS) return discovery.doc;
-    const doc = await getJson(`${google.issuer}/.well-known/openid-configuration`);
-    for (const k of ['issuer', 'authorization_endpoint', 'token_endpoint', 'jwks_uri']) if (typeof doc[k] !== 'string') throw googleSaid(`discovery has no ${k}`);
-    discovery = { at: now(), doc };
-    return doc;
+    discovering ??= (async () => {
+      const doc = await getJson(`${google.issuer}/.well-known/openid-configuration`);
+      for (const k of ['issuer', 'authorization_endpoint', 'token_endpoint', 'jwks_uri']) if (typeof doc[k] !== 'string') throw googleSaid(`discovery has no ${k}`);
+      discovery = { at: now(), doc };
+      return doc;
+    })().finally(() => {
+      discovering = null;
+    });
+    return discovering;
   }
 
   /** The key for `kid`, fetching the keys again when it is one they don't hold (at most once a minute). Null when the issuer has no such key. */

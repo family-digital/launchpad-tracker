@@ -9,6 +9,8 @@ import { test } from 'node:test';
 import { readGoogle, readMail } from '../server/config.js';
 import { createGoogleClient } from '../server/googleClient.js';
 import {
+  GOOGLE_AT_ONCE,
+  atOnce,
   authorizeUrl,
   challengeOf,
   googleFlowCookie,
@@ -115,6 +117,25 @@ test('the small parts: issuers, kids, keys (RSA, 2048 bits at least), and secret
   for (const bad of [null, { ...jwk, use: 'enc' }, { ...jwk, alg: 'RS512' }, { kty: 'EC' }, { kty: 'RSA' }, { kty: 'RSA', n: '', e: '' }, weak]) assert.equal(rsaKeyOf(bad), null, JSON.stringify(bad)?.slice(0, 40));
   assert.equal(sameSecret('abc', 'abc'), true);
   for (const [a, b] of [['abc', 'abd'], ['abc', 'ab'], ['', ''], [undefined, undefined]]) assert.equal(sameSecret(a, b), false);
+});
+
+test('at most so many sign-ins wait on Google at once: full while that many run, room again as each settles, a failure too', async () => {
+  assert.equal(GOOGLE_AT_ONCE, 20);
+  const run = atOnce(2);
+  const held = [];
+  const hold = () => new Promise((resolve, reject) => held.push({ resolve, reject }));
+  assert.equal(run.full(), false, 'none');
+  const first = run(hold);
+  assert.equal(run.full(), false, 'one running');
+  const second = run(hold);
+  assert.equal(run.full(), true, 'two running: full, from the moment the second starts');
+  held[0].resolve('signed in');
+  assert.equal(await first, 'signed in', 'its answer is the call’s');
+  assert.equal(run.full(), false, 'one settled: room for another');
+  held[1].reject(Object.assign(new Error('/token answered 400 (invalid_grant)'), { name: 'GoogleError' }));
+  await assert.rejects(second, { name: 'GoogleError' }, 'its refusal is the call’s');
+  assert.equal(run.full(), false, 'a failure frees its place too');
+  assert.equal(atOnce(0).full(), true, 'with no room, always full');
 });
 
 test('Google makes someone new an admin if GOOGLE_ADMINS names them, else the team; with no GOOGLE_ADMINS, the team', () => {
@@ -258,6 +279,20 @@ test('discovery is read once an hour, and refused when it lacks an endpoint or d
   await assert.rejects(client({ '/.well-known/openid-configuration': Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } }) }).google.discover(), {
     name: 'GoogleError', message: '/.well-known/openid-configuration couldn’t be reached (ECONNREFUSED)',
   });
+});
+
+test('discovery is fetched once for every call made while it is fetched; a failed one is kept by no one, so the next call asks again', async () => {
+  const c = client({ '/.well-known/openid-configuration': [200, DISCOVERY] });
+  const docs = await Promise.all(Array.from({ length: 5 }, () => c.google.discover()));
+  assert.deepEqual([c.asked['/.well-known/openid-configuration'], docs.every((d) => d.token_endpoint === DISCOVERY.token_endpoint)], [1, true]);
+  let down = true;
+  const flaky = client({ '/.well-known/openid-configuration': () => (down ? [503, { error: 'down' }] : [200, DISCOVERY]) });
+  const refused = await Promise.allSettled([flaky.google.discover(), flaky.google.discover(), flaky.google.discover()]);
+  assert.deepEqual(refused.map((r) => r.reason?.message), Array(3).fill('/.well-known/openid-configuration answered 503 (down)'), 'all three told why');
+  assert.equal(flaky.asked['/.well-known/openid-configuration'], 1, 'from one fetch');
+  down = false;
+  assert.equal((await flaky.google.discover()).issuer, ISSUED, 'Google back: the next call asks again');
+  assert.equal(flaky.asked['/.well-known/openid-configuration'], 2);
 });
 
 test('the keys are fetched again for a kid they don’t hold, at most once a minute (Google rotates them)', async () => {

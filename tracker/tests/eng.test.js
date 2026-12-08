@@ -313,7 +313,7 @@ test('a read asks for a range of days, the week to today unless it says; a proje
   const ask = (query, config = COMPANY) => parseEngQuery(query, config, { today });
   assert.deepEqual(ask({}).value, { from: '2026-11-18', to: '2026-11-24', project: null, view: 'project', by: 'person', login: null, q: null });
   assert.deepEqual(ask(undefined).value, ask({}).value);
-  assert.deepEqual(ask({ from: '', to: '', project: '', view: '', by: '', login: '' }).value, ask({}).value, 'empty is left out');
+  assert.deepEqual(ask({ from: '', to: '', project: '', view: '', by: '', login: '', q: '' }).value, ask({}).value, 'empty is left out');
   assert.deepEqual(ask({ to: '2026-11-04' }).value.from, '2026-10-29');
   assert.deepEqual(ask({ from: '2026-11-01' }).value, { ...ask({}).value, from: '2026-11-01' });
   assert.deepEqual(ask({ project: 'rainier', view: 'portfolio', by: 'company', q: '  rook ' }).value, { ...ask({}).value, project: 'rainier', view: 'portfolio', by: 'company', q: 'rook' });
@@ -336,6 +336,10 @@ test('a read asks for a range of days, the week to today unless it says; a proje
     [{ login: ['a'] }, ENG_SAYS.login],
     [{ q: 'x'.repeat(201) }, ENG_SAYS.q],
     [{ q: ['x'] }, ENG_SAYS.q],
+    [{ q: ['rook', 'rainier'] }, ENG_SAYS.q],
+    [{ q: { length: 1 } }, ENG_SAYS.q],
+    [{ view: ['project'] }, ENG_SAYS.view],
+    [{ by: ['person'] }, ENG_SAYS.by],
   ]) assert.deepEqual(ask(query, config), { error }, JSON.stringify(query));
 });
 

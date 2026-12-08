@@ -96,6 +96,8 @@ export function createApp({
   passwordQueue = undefined,
   // How many calls a key makes to /mcp a minute (a test's own; mcp/http.js's otherwise).
   mcpLimit = undefined,
+  // The most Google sign-ins waiting on Google at once (a test's own; google.js's otherwise).
+  googleAtOnce = undefined,
   now = () => new Date(),
 }) {
   const app = express();
@@ -184,7 +186,7 @@ export function createApp({
   });
 
   mountPeople(app, { config, store, needs, modules, now });
-  mountGoogle(app, { config, store, client: google, now });
+  mountGoogle(app, { config, store, client: google, atOnce: googleAtOnce, now });
   mountInvites(app, { config, store, mailer, needs });
   mountPasswords(app, { config, store, needs, throttle: passwordThrottle, queue: passwordQueue });
   mountTracker(app, { store: trackerStore, needs, config, modules });

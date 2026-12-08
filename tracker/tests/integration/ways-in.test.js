@@ -49,11 +49,12 @@ const logins = async (personId) => (await t.db.pool.query('SELECT source, subjec
 /**
  * Our team's Google sign-in, as a browser goes through it: to /sign-in/google,
  * on to Google (the stand-in, as `user`), back to the callback with the flow's
- * cookie. `{ status, location, cookie, authorize, flowCookie, callback }`.
+ * cookie, on `on` (the suite's Tracker unless a test starts its own).
+ * `{ status, location, cookie, authorize, flowCookie, callback }`.
  */
-async function viaGoogle({ user, next = '/', flowCookie: given, callbackOf = (u) => u } = {}) {
+async function viaGoogle({ user, next = '/', flowCookie: given, callbackOf = (u) => u, on = t } = {}) {
   google.user = user;
-  const start = await fetch(`${t.base}/sign-in/google?next=${encodeURIComponent(next)}`, { redirect: 'manual' });
+  const start = await fetch(`${on.base}/sign-in/google?next=${encodeURIComponent(next)}`, { redirect: 'manual' });
   assert.equal(start.status, 303);
   const flowCookie = given ?? cookieOf(start, 'pm_google');
   const authorize = new URL(start.headers.get('location'));
@@ -109,6 +110,36 @@ test('every Google sign-in that fails a check lands on the failed page and makes
   const again = await fetch(once.callback, { redirect: 'manual', headers: { Cookie: once.flowCookie } });
   assert.equal(again.headers.get('location'), FAILED);
   assert.equal(await peopleCount(), 1, 'only the good sign-in made anyone');
+});
+
+test('past the most sign-ins waiting on Google at once, a callback fails at once and Google isn’t asked; with room again, a sign-in goes through', async () => {
+  const busy = await startTracker('ways_in_busy', { google: { issuer: google.url, clientId: 'tracker-client', clientSecret: 'tracker-secret', domains: [OURS], admins: [] }, googleAtOnce: 2 });
+  let release;
+  try {
+    // One flow's callback sent again and again, as a flood of them would be: each a code for Google to check.
+    const flow = await viaGoogle({ user: ada, on: busy, callbackOf: (u) => u.replace(/code=[^&]+/, 'code=never-granted') });
+    assert.equal(flow.location, FAILED, 'a code Google never gave');
+    const tokens = () => google.requests.filter((r) => r.path === '/token').length;
+    const before = tokens();
+    google.hold = new Promise((resolve) => (release = resolve));
+    const callback = () => fetch(flow.callback, { redirect: 'manual', headers: { Cookie: flow.flowCookie } });
+    const waiting = [callback(), callback()];
+    while (tokens() < before + 2) await new Promise((resolve) => setTimeout(resolve, 10));
+    for (const which of ['a third', 'a fourth']) {
+      const turned = await Promise.race([callback(), new Promise((resolve) => setTimeout(() => resolve(null), 3000))]);
+      assert.equal(turned?.headers.get('location'), FAILED, `${which} fails at once rather than wait behind the two`);
+    }
+    assert.equal(tokens(), before + 2, 'and Google is asked only by the two');
+    release();
+    google.hold = null;
+    for (const done of await Promise.all(waiting)) assert.equal(done.headers.get('location'), FAILED, 'Google refused their code');
+    const signed = await viaGoogle({ user: bo, on: busy });
+    assert.deepEqual([signed.location, (await me(busy, signed.cookie)).name], ['/', 'Bo']);
+  } finally {
+    release?.();
+    google.hold = null;
+    await busy.close();
+  }
 });
 
 // ---- the role Google gives: a new person's, kept, raised, never lowered ---------------------------

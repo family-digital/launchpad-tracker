@@ -15,6 +15,31 @@ export const GOOGLE_FLOW_SECONDS = 600;
 /** The callback's path: `${APP_URL}${GOOGLE_CALLBACK}` is the redirect URI each Tracker adds to the OAuth client. */
 export const GOOGLE_CALLBACK = '/sign-in/google/callback';
 
+/**
+ * The most Google sign-ins waiting on Google at once: past it, another callback fails at once and Google isn't
+ * asked, so a flood of callbacks (one flow's cookie sent again and again) neither has the Tracker call Google
+ * without end nor holds a call open for each.
+ */
+export const GOOGLE_AT_ONCE = 20;
+
+/**
+ * At most `most` calls running at once: `run(fn)` runs `fn` now and counts it until it settles, and `run.full()`
+ * says whether `most` are running already, for a caller that refuses rather than wait.
+ */
+export function atOnce(most) {
+  let running = 0;
+  const run = async (fn) => {
+    running += 1;
+    try {
+      return await fn();
+    } finally {
+      running -= 1;
+    }
+  };
+  run.full = () => running >= most;
+  return run;
+}
+
 /** PKCE's S256 challenge for a verifier (RFC 7636). */
 export const challengeOf = (verifier) => createHash('sha256').update(verifier).digest('base64url');
 

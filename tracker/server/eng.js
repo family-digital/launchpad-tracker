@@ -490,7 +490,8 @@ const one = (v) => (typeof v === 'string' ? v : undefined);
  * A read's question, from its query: `{ value: { from, to, project, view, by, login, q } }` or
  * `{ error }`. `from` and `to` default to the week to `today`. On the company's Tracker `project`
  * narrows to one project (none: every project); a project's Tracker holds its own alone, so its
- * project is `ENG_PROJECT` whatever is asked. The portfolio view is the company Tracker's.
+ * project is `ENG_PROJECT` whatever is asked. The portfolio view is the company Tracker's. A
+ * parameter given empty is one left out; one given twice is refused.
  */
 export function parseEngQuery(query, config, { today }) {
   const q = query ?? {};
@@ -514,8 +515,9 @@ export function parseEngQuery(query, config, { today }) {
   const by = login ? 'person' : q.by === undefined || q.by === '' ? 'person' : q.by;
   if (!BYS.includes(by)) return { error: ENG_SAYS.by };
   let text = null;
-  if (q.q !== undefined) {
-    if (!one(q.q) || q.q.length > 200) return { error: ENG_SAYS.q };
+  if (q.q !== undefined && q.q !== '') {
+    // A query's value is a string, or an array when it is given twice (`?q=a&q=b`): only a string is words.
+    if (typeof q.q !== 'string' || q.q.length > 200) return { error: ENG_SAYS.q };
     text = q.q.trim() || null;
   }
   return { value: { ...range.value, project, view, by, login, q: text } };

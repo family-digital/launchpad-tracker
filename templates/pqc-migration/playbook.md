@@ -154,8 +154,8 @@ the Launchpad Tracker, which runs on your own machine
 to create the goals and starting tasks, and push the output of `tools/inventory_to_tasks.py` to add
 a task per finding. Each task's page is relative to this folder: given the address where the folder
 can be read, `push` links it
-(`launchpad-tracker push plan.json --base-url <the folder's address>`); without one, the page's
-path is kept with the task, unlinked.
+(`launchpad-tracker push plan.json --base-url <the folder's address>`); without one, each task
+shows its page's path, unlinked.
 
 When an agent must call an API that needs a credential (a cloud API, a vendor's status endpoint),
 run the repository's [secret-broker](../../secret-broker/) so the credential never enters the

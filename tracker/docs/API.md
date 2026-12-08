@@ -131,20 +131,23 @@ GET {APP_URL}/sign-in?token=<JWT>&next=<path>
   (`sub`), then by `email`, or made; their name and role are the token's. A link that fails any check is a `303` to `/sign-in-failed`, the
   same for every reason (the reason is in the log).
 
-`GET /api/me` answers `{ person, host, mode, help, ask }` whether signed in or not:
+`GET /api/me` answers `{ person, host, mode, localOnly, help, ask }` whether signed in or not:
 
 ```json
 {
   "person": { "id": "a1b2c3d4e5f6", "name": "Ari", "role": "team", "abilities": ["tracker.read", "comment.write", "item.write", "task.own", "eng.read", "help.read", "trackers.read"] },
   "host": { "name": "Northwind", "url": "https://app.northwind.example/office", "signsIn": true, "google": true, "email": true, "password": true },
   "mode": "project",
+  "localOnly": false,
   "help": "https://guide.example.com/tracker.html",
   "ask": false
 }
 ```
 
 `mode` is `project` (a project's Tracker, the default), or `company` on the company's Tracker
-(`TRACKER_MODE=company`: "Engineering", below).
+(`TRACKER_MODE=company`: "Engineering", below). `localOnly` is true on a Tracker this machine alone
+reaches (`LOCAL_ONLY=yes`, "A session's work"), where Agents says a program connects from this
+machine, over plain HTTP.
 
 **Every Tracker you run** (`trackers`), for staff to move between them: sent to a person whose
 `abilities` hold `trackers.read` (staff: the team and admins, at any email), on a Tracker
@@ -387,9 +390,13 @@ A session that works the plan is a person of the role
 it takes; it signs nothing off and runs nothing of the project's. **Its key is taken over https alone**: a call
 with it that reached the Tracker over plain http (the by-address ports, or a proxy saying
 `X-Forwarded-Proto: http`) is a `403` in words, and the key should be made again. A call from the
-Tracker's own machine is let through, and so is every call to a Tracker run with `LOCAL_ONLY=yes`
-(one this machine alone reaches, at `http://localhost:<port>`, as the repository's `compose.yml`
-runs it: in a container, this machine's calls come from the container network, not loopback). A
+Tracker's own machine is let through. On a Tracker run with `LOCAL_ONLY=yes` (one this machine
+alone reaches, at `http://localhost:<port>`, as the repository's `compose.yml` runs it), so is a
+call whose `Host` names this machine: `localhost`, `127.0.0.1` or `[::1]`, with any port or none.
+In a container, this machine's calls come from the container network's gateway, not loopback, and
+name `localhost`. A call naming any other address (the machine's address on a network, any name of
+it) is the same `403`, its words adding why: a call from across the network names one, so a Tracker
+whose port was opened to the network refuses such keys rather than taking them in the clear. A
 person's own key is not held to this. No sign-in, invite or change of role gives that role. Whoever runs the Tracker makes
 the session and a personal key for it with `scripts/session-key.js --name <name>`; taking the
 person's access away on the People page ends the key. Its calls are open to anyone with
@@ -578,7 +585,7 @@ name, as a session's do, and its work stays its once it is removed.
 when it is made, and only its SHA-256 is kept. It is taken over https alone: a call that reached
 the Tracker over plain http (`X-Forwarded-Proto: http`, or the by-address ports) is a `403` in
 words, and the agent needs a new key. A call from the Tracker's own machine is let through, and on
-a Tracker run with `LOCAL_ONLY=yes`, every call ("A session's work").
+a Tracker run with `LOCAL_ONLY=yes`, a call that names this machine ("A session's work").
 
 **A Tracker holds at most 20 live agents**, each named 1–60 characters, a name no one here has
 (said any way), since a task's `session` is its taker's name. The company's Tracker has none.

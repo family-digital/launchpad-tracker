@@ -31,6 +31,8 @@ change it under **Password** in the header.
   `docker compose down -v` deletes the data too.
 - **Another port**: `TRACKER_PORT=3001` before each `docker compose` command, or in a `.env` file
   beside [`compose.yml`](../compose.yml), and its address is then <http://localhost:3001>.
+- **To check it** from outside, as after any deploy: `npm run smoke -- http://localhost:3000`, from
+  `tracker/` (Node 24 or later).
 
 Then **set the project up**, as an admin, under Project settings: its name, who it is for, week 1,
 holds and the plan's dates. What the pages call the people it is for (a client, until you say
@@ -54,8 +56,8 @@ launchpad-tracker next
 
 `push` makes the template's goals and tasks; run again, it makes nothing twice. A template's links
 are relative to its folder (`recommendations/04-ssh.md`), and a folder on your machine has no web
-address the pages could open, so `push` leaves them unlinked and says which; each task keeps its
-page's path with its data. To link them, push again with the address where the folder can be read,
+address the pages could open, so `push` leaves them unlinked and says which; each task's panel
+shows its page's path instead, for you to open in your copy. To link them, push again with the address where the folder can be read,
 such as the git host you cloned from:
 
 ```sh
@@ -98,9 +100,11 @@ what to paste into the program:
 - MCP endpoint `http://localhost:3000/mcp` (Streamable HTTP), header `Authorization: Bearer pma_…`;
 - or the REST calls under `/api/*` with the same header ([docs/API.md](docs/API.md), "Agents").
 
-An agent's key and a session's are taken over https alone, so they never cross a network readable;
-on your own machine no call crosses one, so `compose.yml` sets `LOCAL_ONLY=yes` and they are taken
-over plain HTTP there. Give an agent a task by choosing it as the task's owner; `tracker_next_task`
+An agent's key and a session's are taken over https alone, so they never cross a network readable.
+On your own machine no call crosses one, so `compose.yml` sets `LOCAL_ONLY=yes`, and they are taken
+over plain HTTP at `http://localhost` (or 127.0.0.1, or [::1]). A call that names any other address
+for the Tracker, as one from another machine would, is refused, so a Tracker whose port is opened to
+the network by mistake doesn't take keys in the clear. Give an agent a task by choosing it as the task's owner; `tracker_next_task`
 (or `GET /api/tracker/next`) answers it that task first. People changes what it may do, makes it a
 new key (the old one stops at once) or removes it.
 
@@ -155,7 +159,7 @@ with, but not sell a service whose value is mostly this software, hosting includ
 | Setting | What |
 |---|---|
 | `APP_URL` | Where people reach it, as their browser shows it (`https://tracker.example.com`) |
-| `LOCAL_ONLY` | `yes` for a Tracker this machine alone reaches, at `http://localhost:<port>` (or 127.0.0.1, or [::1]), as `compose.yml` runs it: an agent's, a session's and the collector's keys are then taken over plain HTTP, since no call crosses the network. Refused with any other `APP_URL` (`no`) |
+| `LOCAL_ONLY` | `yes` for a Tracker this machine alone reaches, at `http://localhost:<port>` (or 127.0.0.1, or [::1]), as `compose.yml` runs it: an agent's, a session's and the collector's keys are then taken over plain HTTP from a call that names this machine (its `Host`), and refused, saying why, from one that names any other address. Refused with any other `APP_URL` (`no`) |
 | `HOST_NAME`, `HOST_URL` | The host app's name, and where a signed-out person goes to open the Tracker again. With `HOST_PUBLIC_KEY`, all three or none: with none there is no host app, and people sign in on the Tracker's own page alone |
 | `HOST_SIGNS_IN` | `no` where `HOST_URL` is only the project's home (its repository, say), not an app whose Tracker link signs people in: the sign-in page then puts the Tracker's own sign-in first and says the link doesn't sign in (`yes`) |
 | `HELP_URL`, `HELP_ON_SIGN_IN` | The team's guide to the Tracker, an https page, shown as Help in the header for the team and admins (at any email, never a client), or `off` for none. Left empty, the guide the image was built with (`docker build --build-arg HELP_URL_DEFAULT=https://…`), and no Help link when it was built with none. `HELP_ON_SIGN_IN=yes` shows it on the sign-in pages too, only on a Tracker no client signs in to (`no`) |

@@ -180,6 +180,10 @@ jobs:
         with:
           python-version: "3.12"
           enable-cache: false
+      # For the smoke test, which needs Node alone (no package).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
       # The command line, as `uv tool install .`, with its build backend taken by hash (tools/requirements-build.txt),
       # as ci.yml builds its wheel.
       - name: The command line
@@ -206,9 +210,14 @@ jobs:
           }
           signs_in
           declare -f signs_in > "$RUNNER_TEMP/signs-in.sh"
+      # The smoke test, as after any deploy: healthy, no host app (its own page signs people in), its page, and nothing
+      # read by no one.
+      - name: The smoke test
+        working-directory: tracker
+        run: npm run smoke -- "$TRACKER_URL"
       # "A template's plan, from the command line": a session's key, made where the Tracker runs, taken over plain HTTP
-      # (LOCAL_ONLY); the post-quantum plan pushed, its links left out; then pushed again with the folder's address,
-      # which links them and makes nothing twice.
+      # (LOCAL_ONLY) at the address that names this machine; the post-quantum plan pushed, its links left out; then
+      # pushed again with the folder's address, which links them and makes nothing twice.
       - name: A session's key, and the post-quantum plan pushed with the command line
         run: |
           made="$(docker compose exec tracker node scripts/session-key.js --name "pqc session" </dev/null)"
@@ -241,6 +250,14 @@ jobs:
           . "$RUNNER_TEMP/signs-in.sh"
           signs_in
           curl -fsS -b "$RUNNER_TEMP/cookies" "$TRACKER_URL/api/tracker" | jq -e --argjson n "$before" '[.tasks[] | select(.removed | not)] | length == $n'
+      # LOCAL_ONLY fails closed: the same key, at an address that doesn't name this machine (as a call from across the
+      # network would), is refused.
+      - name: A session's key is refused at any address but this machine's
+        run: |
+          status="$(curl -sS -o "$RUNNER_TEMP/refused.json" -w '%{http_code}' -H 'Host: 192.0.2.10:3000' \
+            -H "Authorization: Bearer $TRACKER_KEY" "$TRACKER_URL/api/tracker/next")"
+          test "$status" = 403
+          jq -e '.error | contains("LOCAL_ONLY")' "$RUNNER_TEMP/refused.json"
       - if: failure()
         run: docker compose logs --no-color
       - if: always()

@@ -383,12 +383,23 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
 
 ### `LOCAL_ONLY=yes`: unattended keys over plain HTTP on a Tracker this machine alone reaches
 - **What:** A new setting, `LOCAL_ONLY` (`yes` or `no`, `no` by default). With `yes`, a session's,
-  an agent's and the collector's keys are taken over plain HTTP from any address. It is refused
-  unless `APP_URL` is `http:` on `localhost`, `127.0.0.1` or `[::1]`. `compose.yml` sets it.
+  an agent's and the collector's keys are taken over plain HTTP from a call whose `Host` names this
+  machine (`localhost`, `127.0.0.1` or `[::1]`, any port or none, parsed as an address so
+  `[0:0:0:0:0:0:0:1]` is `[::1]` and `localhost.example.com` is not `localhost`); a call naming any
+  other address is the kind's own `403`, its words adding that this Tracker is for its own machine
+  alone and that the call named another address, as one from across the network does. Over https
+  (a proxy saying so) and from loopback nothing changes. The setting is refused unless `APP_URL` is
+  `http:` on one of those three names. `compose.yml` sets it, and `/api/me` says `localOnly`, so
+  Agents says a program connects from this machine instead of "over https".
 - **Why:** Those keys are taken over https alone, with calls from the Tracker's own loopback let
   through. In a container, a call from the machine's own browser or command line arrives from the
   container network's gateway, not loopback, so `launchpad-tracker push` and every agent were
-  refused by a Tracker that no other machine can reach. Tying it to a local `APP_URL` keeps a
+  refused by a Tracker that no other machine can reach. The port binding alone can't be trusted:
+  run with `-p 3000:3000`, or from source on all interfaces, a Tracker would take keys in the clear
+  from across the network with no sign anything was wrong. A caller across the network names the
+  machine's address or name, so the `Host` check fails closed: a setup that works over the network
+  stops working, saying why. It is a guard against a mistake, not an attacker, who can write any
+  `Host`; one who can read the traffic has the key already. Tying it to a local `APP_URL` keeps a
   server's Tracker from turning it on by mistake.
 - **Reversible:** Yes.
 
@@ -405,7 +416,9 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
 - **What:** The local quickstart pushes `templates/pqc-migration/plan.json` without `--base-url`.
   A folder on your machine has no address the pages could open (`plan.schema.json` and `push` take
   an http or https address), so `push` leaves the links out, says which, and keeps each page's
-  path with its task. The docs say how to link them: push again with the address where the folder
+  path with its task; the task's panel shows that path as text where the link would be
+  (`web/src/lib/tracker.ts`, `pageOf`: the queue item's `reference`, else a `url` written relative
+  to the folder; never a link). The docs say how to link them: push again with the address where the folder
   can be read, such as `https://github.com/<owner>/<repo>/blob/main/templates/pqc-migration/` on
   the git host it was cloned from. No address of the publisher's is written in.
 - **Why:** The honest answer for a local copy, and the same rule as "A template's links are relative
@@ -418,7 +431,24 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
   `set-password.js` and signing in with the password it printed, a session's key from
   `session-key.js`, the command line installed with `uv tool install .` (its build backend by
   hash), `push` of the post-quantum plan unlinked and then with the folder's address, every goal and
-  task checked once each and linked, then `docker compose down` and up again with the admin and the
-  plan still there, and `down -v` at the end.
+  task checked once each and linked, the smoke test (`npm run smoke -- http://localhost:3000`), then
+  `docker compose down` and up again with the admin and the plan still there, the session's key
+  refused at a `Host` that isn't this machine's, and `down -v` at the end.
 - **Why:** What the README tells a stranger to run is what CI runs (2026-12-04).
+- **Reversible:** Yes.
+
+### The smoke test passes on a Tracker with no host app
+- **What:** `scripts/smoke.js` says who signs people in: the host app (its name and address, both),
+  or, with none, the Tracker's own page (a password at least, and Google or an emailed link where
+  set). `--sign-in` on a Tracker with no host app fails saying there is no host's link to sign in
+  with. `tests/integration/smoke.test.js` runs it against both kinds, and CI runs it on the local
+  Tracker.
+- **Why:** It failed on any Tracker people sign in to on its own page, the local one included.
+- **Reversible:** Yes.
+
+### Dependabot watches the images the compose files pin
+- **What:** A `docker-compose` entry in `.github/dependabot.yml` covers the root's `compose.yml`
+  and `tracker/deploy/` (the Postgres image each pins by digest), beside the `docker` entry for the
+  Tracker's Dockerfile.
+- **Why:** The `docker` entry reads Dockerfiles; the compose files' pins went unwatched.
 - **Reversible:** Yes.

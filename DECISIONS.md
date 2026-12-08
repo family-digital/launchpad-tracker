@@ -659,3 +659,87 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
   caller in the digest a second caller holding the first one's state and an allow could make the
   call. A test shows that: it fails with the caller left out.
 - **Reversible:** Yes.
+
+### secret-broker: an answer that holds a value the call did not send is withheld whole
+- **What:** Review of 2026-12-08, R5. Redaction no longer works as a bulk guessing oracle. An
+  `http_request` answer, a `tls_info` answer or an error message that holds a stored value the
+  call did not send is withheld whole (status and TLS kept; headers, body and redirects dropped;
+  a note names the secret, or "another stored value" to a caller not allowed to use it). Each
+  such answer takes one call from that secret's rate limit, and past the limit the call is
+  refused. A stored value shorter than 8 characters, which used to be redacted like the rest,
+  now stops every call until it is replaced or removed from the policy. Once values are loaded,
+  the broker's own messages no longer repeat the caller's text (a header line-break refusal no
+  longer names the header), and `tls_info` returns the caller's host as given rather than run
+  through redaction. A value the call sent is still redacted in place, as before.
+- **Why:** An echo of 10,000 guesses came back with the right one replaced, so one call tested
+  them all, and short values made that practical. Withholding gives one yes or no per call and
+  never a position. Fully closing it would need no echo at all: one call can still carry many
+  guesses and a "no" is free, so threat model limit 7 says what is left. A rate limit for calls
+  that send no secret would be a policy key, which this change does not add.
+- **Reversible:** Yes. Withholding changes what callers see for answers that held an unsent
+  value; going back would reopen the oracle.
+
+### secret-broker: redaction tries each spelling per character, in one tree-shaped pattern
+- **What:** Review of 2026-12-08, R6. For JSON, HTML and URL encodings, redaction now tries each
+  way to write each distinct punctuation character (as it is, or escaped as that encoder may),
+  every combination up to 64 per encoding for values up to 256 characters, and the common
+  encoders' choices past that. This covers ASP.NET Core's `+`, Go and Java's `&#34;`,
+  JavaScript's `encodeURIComponent` and Java's `URLEncoder`. The forms are compiled into one
+  pattern shaped as a prefix tree. `Redactor` gained `matched` (the names it replaced) and
+  `names_in` (the names a text holds, without replacing).
+- **Why:** Each encoder writes every occurrence of a character the same way but encoders differ,
+  so listing a few whole-value styles missed real backends. The tree keeps scans fast: a 64 KiB
+  answer against 10 secrets takes about 0.5 ms, against 4 ms before. Building the redactor, once
+  per call, takes about 5 ms against 3 ms before (55 ms against 32 ms for 24 secrets with a long
+  PEM key), measured on a laptop with Python's pattern cache cleared.
+- **Reversible:** Yes.
+
+### secret-broker: a redirect that holds a stored value is not followed, and each hop counts
+- **What:** Review of 2026-12-08, R3, R3b and R4. Before a redirect is resolved, the broker
+  refuses one whose `Location`, whole URL or lower-cased host holds a stored value in any form
+  redaction knows, or whose host is not a plain host name or address. The next hop's host goes
+  into the audit line only after that check. Each hop that sends a secret again (every header
+  secret; a body secret only when the body is kept) takes one call from its rate limit; past the
+  limit the redirect is not followed.
+- **Why:** A wildcard host let a backend put a value in a redirect's host, which was resolved
+  (sent to DNS) and logged before anything checked it, and a chain of redirects sent a secret
+  many times for one counted call. The audit log's own redaction stays as defence in depth.
+- **Reversible:** Yes.
+
+### secret-broker: stored values are read afresh for each call, never cached
+- **What:** Every call that checks answers (`http_request`, `tls_info`) reads every value the
+  policy names from its store, as before; nothing is cached between calls. A value that cannot
+  be read still stops the call.
+- **Why:** A cache would keep values in memory for longer (limit 3) and would miss a rotation;
+  failing closed on an unreadable value keeps "every answer is checked for every value" true. The
+  cost is one Secrets Manager read per AWS secret per call, which the README states.
+- **Reversible:** Yes: a short-lived cache could be added if AWS reads become too slow.
+
+### secret-broker: metadata and credential service addresses, checked against each cloud's docs
+- **What:** Review of 2026-12-08, R13 and R12. Besides the addresses already listed, the EKS Pod
+  Identity Agent (IPv4 and IPv6), Compute Engine's IPv6 metadata address, OCI's IPv6 metadata
+  address and Azure's WireServer must be named exactly in `allow_private`. Each address is
+  checked against its cloud's documentation on 2026-12-08, with the link in `net.py`. IPv4
+  inside an IPv4-translated IPv6 address (SIIT, `::ffff:0:a.b.c.d`) is checked as that IPv4
+  address. Tencent Cloud's documentation names only a host name, so no address was added for it.
+- **Why:** These services hand out credentials to whatever runs on the machine; a broad
+  `allow_private` network should never reach them by accident.
+- **Reversible:** Yes.
+
+### secret-broker: a base64 signing key may use either alphabet, never both
+- **What:** Review of 2026-12-08, R8 and R8b. A `key_encoding = "base64"` key may be standard or
+  URL-safe base64, padded or not, and wrapped over lines; one that mixes the alphabets or holds
+  any other character is refused. A `base64url` message must be valid base64url.
+- **Why:** The decoder dropped characters outside the standard alphabet without a word, so a
+  URL-safe key signed with the wrong bytes. Accepting both alphabets explicitly is what people
+  expect; dropping characters silently is never right.
+- **Reversible:** Yes.
+
+### secret-broker: smaller fixes from the review of 2026-12-08
+- **What:** R7: the TLS probe reads a ServerHello field by field and reports a short or odd one
+  as a probe error; `tls_info` describes any probe failure in its own words. R11: names the
+  policy does not hold no longer get a row in the usage table. Bodies that start with a zlib
+  stream, an lz4 frame or a framed snappy stream are withheld as compressed. An IPv6 address is
+  sent in brackets in the Host header.
+- **Why:** Each was found by the review; each has a test in `tests/test_review_findings.py`.
+- **Reversible:** Yes.

@@ -67,11 +67,13 @@ def test_allowed_text_is_clean(text: str, digests: set[str]) -> None:
     assert rules(text, digests) == []
 
 
-# The licensor's allowances, shown on an invented licensor whose short name is on the list.
+# The licensor's allowances, shown on an invented licensor whose short name is on the list, and
+# whose repository on GitHub is `<short name>/widget`.
 NAME = "north" + "wind"
 INVENTED = {
     "ALLOWED_RUNS": ((NAME, "foundation"),),
     "ALLOWED_DOMAINS": ((NAME, "org"),),
+    "ALLOWED_REPOSITORIES": ((NAME, "widget"),),
     "ALLOWED_MAILBOXES": frozenset({"security@" + NAME + ".org", "support" + "@github.com"}),
 }
 
@@ -93,9 +95,15 @@ def invented(monkeypatch: pytest.MonkeyPatch) -> set[str]:
         "see " + NAME + ".org.",
         "(" + NAME + ".org)",
         "report it to security@" + NAME + ".org",
+        "https://github.com/" + NAME + "/widget",
+        "git clone https://github.com/" + NAME + "/widget.git",
+        "fixed in " + NAME + "/widget#24.",
+        "[Issues](https://github.com/" + NAME + "/widget/issues)",
     ],
 )
-def test_the_licensors_name_domain_and_mailbox_are_allowed(text: str, invented: set[str]) -> None:
+def test_the_licensors_name_domain_mailbox_and_repository_are_allowed(
+    text: str, invented: set[str]
+) -> None:
     assert rules(text, invented) == []
 
 
@@ -113,6 +121,10 @@ def test_the_licensors_name_domain_and_mailbox_are_allowed(text: str, invented: 
         (NAME + ".com", ["private term"]),
         ("mail someone" + "@" + NAME + ".org today", ["email address"]),
         ("mail it.security" + "@" + NAME + ".org today", ["email address"]),
+        ("https://github.com/" + NAME, ["private term"]),  # the owner alone
+        (NAME + "/widget-internal", ["private term"]),  # another repository
+        (NAME + "/widget_2", ["private term"]),
+        ("my-" + NAME + "/widget", ["private term"]),
     ],
 )
 def test_the_licensors_short_name_and_other_hosts_stay_forbidden(
@@ -128,10 +140,11 @@ def test_the_licence_and_security_policy_pass_a_list_that_holds_the_licensors_wo
     short = " ".join(words[:-1])
     domain_word = leak_check.LICENSOR_DOMAIN.split(".")[0]
     terms = {leak_check.digest(SALT, t) for t in (short, domain_word)}
-    for name in ("LICENSE", "SECURITY.md", "README.md"):
+    for name in ("LICENSE", "SECURITY.md", "README.md", "CONTRIBUTING.md", "AGENTS.md"):
         text = (ROOT / name).read_text(encoding="utf-8")
         assert [str(f) for f in leak_check.check_text(name, text, [(SALT, terms)])] == []
     assert rules(short.title() + " alone", terms) == ["private term"]
+    assert rules("github.com/" + short.replace(" ", "-"), terms) == ["private term"]
 
 
 @pytest.mark.parametrize(

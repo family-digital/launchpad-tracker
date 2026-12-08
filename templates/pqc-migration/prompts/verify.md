@@ -29,8 +29,8 @@ record (default `verification/YYYY-MM-DD.md`).
    openssl s_client -connect HOST:PORT -servername HOST -groups X25519 -brief </dev/null
    ```
 
-   Record the negotiated group from each, and whether the first fails. If the repository's
-   `secret-broker` is running, its `tls_info` tool reports the same for hosts in its policy.
+   Record the negotiated group from each, and whether the first fails. If
+   [`secret-broker`](https://github.com/family-digital/secret-broker) is running, its `tls_info` tool reports the same for hosts in its policy.
 2. **Outside services you call:** the same check against each, from the network your services run
    in.
 3. **SSH:** `ssh -v HOST exit 2>&1 | grep 'kex: algorithm'` for each server, and `ssh -V` for the

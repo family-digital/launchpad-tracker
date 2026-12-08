@@ -51,8 +51,8 @@ fixed); **medium for signatures**.
   <https://docs.aws.amazon.com/IAM/latest/UserGuide/create-signed-request.html>,
   <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv.html>). The long-lived access
   keys behind both are tier-2 secrets if they ever crossed a classical channel.
-- **Secrets in transit to agents and tools:** keep them out of model context with the repository's
-  [secret-broker](../../../secret-broker/), whose outgoing TLS uses the runtime's defaults.
+- **Secrets in transit to agents and tools:** keep them out of model context with
+  [secret-broker](https://github.com/family-digital/secret-broker), whose outgoing TLS uses the runtime's defaults.
 
 ## How to test it worked
 

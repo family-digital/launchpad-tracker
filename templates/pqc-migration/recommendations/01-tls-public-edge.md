@@ -149,8 +149,8 @@ openssl s_client -connect shop.example.com:443 -servername shop.example.com -gro
 # expect a successful handshake: clients without the hybrid still connect
 ```
 
-The repository's `secret-broker` has a `tls_info` tool that reports the same for the hosts in its
-policy. Then watch the endpoint's error rate for a day.
+[secret-broker](https://github.com/family-digital/secret-broker), if you run it, has a `tls_info` tool that reports the same for the hosts
+in its policy. Then watch the endpoint's error rate for a day.
 
 ## Vendor-controlled, and what to do meanwhile
 

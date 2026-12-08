@@ -809,6 +809,8 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
   hooks). It shows owners and modes, opens no file but the policy, and points to `sudo -l` rather
   than running it. `--strict` exits 1 on any finding. A link's own mode and uv's `.lock`
   (writable by everyone on purpose, never run) do not count.
+  It does not look for values shorter than 8 characters: that needs the values, and the broker
+  itself refuses every call once one is stored (`short-value`).
 - **Why:** People need to see which setup they have without handing a tool their values or their
   password. It found the CI runner's world-writable `/opt` on its first run.
 - **Reversible:** Yes.

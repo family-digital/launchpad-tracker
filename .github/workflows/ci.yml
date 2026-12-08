@@ -149,3 +149,22 @@ jobs:
           if grep -nE '^[[:space:]]*(- )?uses:' ../.github/workflows/*.yml | grep -vE 'uses: [^ ]+@[0-9a-f]{40}( |$)'; then
             echo "pin these by full commit SHA, with the version in a comment"; exit 1
           fi
+
+  # secret-broker/docs/separated-mode.md, end to end on a throwaway runner: the broker runs as an
+  # account of its own from a root-owned install; a second account, standing for the agent's,
+  # reaches it only through MCP (a sudoers rule for exactly `serve`, and HTTP on loopback with a
+  # token) and cannot read its files, run anything else as it, change its code or reach its
+  # process. The script creates accounts and changes sudoers, so it refuses to run outside CI.
+  secret-broker-separated:
+    name: secret-broker separated mode
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Separated mode, end to end
+        run: sudo env GITHUB_ACTIONS=true bash secret-broker/tests/separated/run.sh secret-broker "$(command -v uv)"

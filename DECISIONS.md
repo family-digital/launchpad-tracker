@@ -743,3 +743,107 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
   sent in brackets in the Host header.
 - **Why:** Each was found by the review; each has a test in `tests/test_review_findings.py`.
 - **Reversible:** Yes.
+
+### secret-broker has no user interface of its own
+- **What:** No web or desktop UI. The moments a person acts are: values entered with
+  `secret-broker set` (hidden prompt); approvals shown by the MCP client through elicitation (your
+  `confirm`); what happened, with `secret-broker audit show` (sb-audit's PR) and
+  `secret-broker doctor` (sb-account's PR).
+- **Why:** A local page that can set values or change the policy is new attack surface, reachable
+  from web pages in the person's browser and from the agent's own account. The client's dialog is
+  where the person already is, and the model can't answer it.
+- **Reversible:** Yes. A read-only status view can be added later if people need one.
+
+### secret-broker says first that an agent on its own OS account can take every value
+- **What:** The threat model opens with it, after the promise, and the README says it in bold
+  under the status: the broker keeps values from the model only while the agent cannot run code as
+  the broker's OS account. On the same account it stops accidental disclosure only. Every claim is
+  one checked on macOS with throwaway values, and the table says how. Against an agent with a
+  shell, the answer is another OS account (separated mode), a container or another host; harness
+  rules only make it harder.
+- **Why:** In the usual setup the agent's shell tool runs as the person, and the review of
+  2026-12-08 read the keychain with no prompt, rewrote the policy and swapped a value that way.
+  The old trust table put "the OS account" among the trusted without saying the agent is on it.
+- **Reversible:** Yes, as documentation.
+
+### secret-broker hardens its process at start, and refuses to start if a step fails
+- **What:** `serve` and `set`, the commands that hold values, set the core-dump limit to 0 (soft
+  and hard), and on Linux make the process not dumpable (`PR_SET_DUMPABLE` 0), on macOS refuse
+  debuggers (`PT_DENY_ATTACH`). A step the system has that fails stops the command (exit 2); a
+  step the system lacks (Windows) is skipped with a warning. Other commands are left alone.
+- **Why:** Fail closed: a broker that quietly runs without the protection a person was told it
+  has is worse than one that says so. `list`, `policy` and `doctor` hold no value, and a
+  debugger on them is harmless.
+- **Reversible:** Yes: one function, `hardening.apply_or_exit`.
+
+### secret-broker's separated mode: a root-owned install, one launcher, one sudo rule
+- **What:** `docs/separated-mode.md`: the broker runs as an account of its own from
+  `/opt/secret-broker` (installed by `install.sh` as root, on a Python and a uv only root can
+  change), through `/opt/secret-broker/launch`, which starts it with `env -i`, three fixed
+  variables, `/` as its folder and Python `-I`. The agent's account, not an administrator's, gets
+  one sudoers rule for exactly `launch serve --audit-anchor none`, or an HTTP token. Values go
+  in the file store with a passphrase file, and the audit log is not anchored, on Linux and
+  macOS alike: the broker's account has no keychain (no login session for the Secret Service, no
+  login keychain on macOS). The anchor guards against a rewrite by whoever can write the log; the
+  agent's account cannot even read it, and the broker's account and root, who could cut its end
+  unseen, are trusted. The policy's approval is sealed in that encrypted file too; a person
+  approves a change with `sudo -u secret-broker /opt/secret-broker/launch policy approve` in a
+  terminal. The CI job `secret-broker separated mode` does all of this on Ubuntu (approving
+  through a pseudo-terminal) and checks every way in from the agent's account. macOS steps are
+  written out but not run in CI.
+- **Why:** It is the one setup on a single machine where the agent's shell cannot reach the
+  values. The launcher fixes the environment because what `sudo` keeps varies (and a broker that
+  took the caller's `HOME` would read the caller's policy). An agent on an administrator's account
+  can wait for that password, so it must not be one.
+- **Reversible:** Yes.
+
+### `secret-broker doctor` reads no value and runs no sudo
+- **What:** It says `same account`, `separated` or another account's directory open to this one,
+  and lists what the account it runs as could do: read values (per store), change the policy, the
+  token, the log, the broker's code (the environment, the Python, the command, and each link's
+  real file), or replace a folder above any of them. It checks the HTTP tokens file, the audit
+  log, its lock and its rotations, and, when the directory is this account's, reads the audit
+  anchor and, for a policy kept with the keychain, the approval record from the keychain (hashes,
+  not values). It says that on the same account an agent can approve a policy too (a terminal
+  can be faked) and, for secrets with `confirm`, answer the dialog (Claude Code's `Elicitation`
+  hooks). It shows owners and modes, opens no file but the policy, and points to `sudo -l` rather
+  than running it. `--strict` exits 1 on any finding. A link's own mode and uv's `.lock`
+  (writable by everyone on purpose, never run) do not count.
+- **Why:** People need to see which setup they have without handing a tool their values or their
+  password. It found the CI runner's world-writable `/opt` on its first run.
+- **Reversible:** Yes.
+
+### secret-broker picks its keychain backend itself, but still follows `PYTHON_KEYRING_BACKEND`
+- **What:** At start, the command line sets the `keyring` backend for the whole process, for the
+  stores and the audit log's anchor alike: this system's keychain (macOS Keychain, Windows
+  Credential Locker, Secret Service). It never lets keyring choose, so a `keyringrc.cfg` (and the
+  folder of code its `keyring-path` names) is never read, and `KEYRING_PROPERTY_*` and
+  `KEYCHAIN_PATH` are ignored. `PYTHON_KEYRING_BACKEND` is still followed. `doctor` notes the
+  variable and the file when present.
+- **Why:** The file is a way to run code in every broker started afterwards from outside its
+  environment, and nothing needs it. The variable is the tests' way to a keyring in a file
+  (`tests/file_keyring.py`, so a test run never writes to the person's keychain), and it gives
+  nobody more than they have: whoever sets the broker's environment can run code in it anyway
+  (`PYTHONPATH`). The separated-mode launcher passes the broker none of the caller's environment.
+- **Reversible:** Yes.
+
+### secret-broker's umask is set on every way it starts, and HTTP accepts the certificate's names
+- **What:** `os.umask(0o077)` moves to the start of `main()`, so the console script and
+  `python -m secret_broker` both get it (it only ran under `if __name__ == "__main__"` before). Off
+  loopback with TLS, the default `--allowed-host` list is the certificate's names and addresses
+  (no wildcards), plus the listen address if it is a specific one, each with the port; the broker
+  refuses to start if there are none.
+- **Why:** Files the broker made were 0644 under the usual umask. The old default,
+  `0.0.0.0:8765`, matched no real `Host` header, so every client got 421.
+- **Reversible:** Yes.
+
+### Harness deny rules and a sandbox are documented as defence in depth, not a boundary
+- **What:** The README gives Claude Code deny rules (reading or editing the broker's files and
+  install, and editing Claude Code's settings and MCP files, where an `Elicitation` hook could
+  answer a confirmation; `secret-broker set|delete|policy|token`; `security
+  find-generic-password` and `dump-keychain`) and sandbox settings (no reading the broker's
+  directory or the keychains), checked with `claude doctor` of 2.1.339, and says plainly what
+  they do not stop.
+- **Why:** They cut off the easy and accidental ways in, which is most of what happens. But a
+  rule matches what is typed, not what runs, so calling them a boundary would mislead.
+- **Reversible:** Yes.

@@ -386,6 +386,23 @@ export const prioRank = (t: TrackerTask) => (t.priority === 'high' ? 0 : t.prior
 /** Open first, soonest end first, then by title. */
 export const byWork = (p: TrackerTask, q: TrackerTask) =>
   Number(p.status === 'done') - Number(q.status === 'done') || (p.end || '9').localeCompare(q.end || '9') || String(p.title).localeCompare(String(q.title));
+/** A path in a template's folder (`recommendations/04-ssh.md`): no scheme, not from the root, not a fragment alone, no spaces. */
+const FOLDER_PATH_RE = /^(?![a-z][a-z0-9+.-]*:)(?![/\\#])[^\s]{1,500}$/i;
+
+/**
+ * Where a task's page is, as the task's panel shows it: its link (`url`, saying `src`, or "Pull request" when it says
+ * nothing), what it says without one (`src`), or, for a task pushed from a template's plan without the folder's address
+ * (`launchpad-tracker push` without `--base-url`), its page's path in the template's folder (its queue item's
+ * `reference`, else a `url` written relative to the folder), as text, for the person to open in their own copy. Null for
+ * none. A path is never a link: it means nothing to the browser.
+ */
+export function pageOf(t: TrackerTask): { href: string | null; text: string } | null {
+  if (t.url) return { href: t.url, text: t.src || 'Pull request' };
+  if (t.src) return { href: null, text: t.src };
+  const path = [t.queue?.reference, t.queue?.url].find((p): p is string => typeof p === 'string' && FOLDER_PATH_RE.test(p.trim()));
+  return path ? { href: null, text: path.trim() } : null;
+}
+
 /** A task Claude matched from a pull request. */
 export const isAgentMatch = (t: TrackerTask) => t.setBy === 'agent' && Boolean(t.url || /#\d+/.test(t.src || ''));
 

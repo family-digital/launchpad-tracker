@@ -21,6 +21,7 @@ import {
   msPartOf,
   msState,
   originOf,
+  pageOf,
   partsOf,
   roadOrder,
   roadSpan,
@@ -580,7 +581,9 @@ function TaskPanel({ t, width, onClear, onGo }: { t: TrackerTask; width: number;
   const [commenting, setCommenting] = useState(false);
   const g = t.goal ? m.goalById.get(t.goal) : undefined;
   const range = t.start && t.end && t.start !== t.end ? `${fmt(t.start)} – ${fmt(t.end)}` : fmt(t.start || t.end);
-  const src = t.url ? <a href={t.url} target="_blank" rel="noopener noreferrer" style={{ color: TT.accent }}>{t.src || 'Pull request'}</a> : t.src || '';
+  // Its page: a link, or, pushed from a template's plan without the folder's address, its path there, as text.
+  const page = pageOf(t);
+  const src = page?.href ? <a href={page.href} target="_blank" rel="noopener noreferrer" style={{ color: TT.accent }}>{page.text}</a> : page?.text ?? '';
   const origin = originOf(m.cal, t);
   const why = isAgentMatch(t)
     ? { src, by: 'Matched by Claude from the pull requests. Wrong match? Change the status and Claude leaves it alone.' }

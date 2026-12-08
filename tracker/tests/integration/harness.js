@@ -41,7 +41,7 @@ process.env.LOG_LEVEL ??= 'error';
  * the ones a suite runs, each by its name: `async ({ config, db, base }) =>` its running part
  * (`own`, by its name), its settings put in `config.modules` by it.
  */
-export async function startTracker(name, { sessionHours = 12, slackWebhookUrl = null, google = null, mail = null, modules = MODULES, start = {}, passwordThrottle, mcpLimit, mode = 'project', engProject = null, engNames = NAMES, engTimeZone = DEFAULT_ENG_TIME_ZONE, help = null, hostSignsIn = true, trackerLinks = null, hostKey = 'ed25519', hostKeyNext = null, hostless = false, now } = {}) {
+export async function startTracker(name, { sessionHours = 12, slackWebhookUrl = null, google = null, mail = null, modules = MODULES, start = {}, passwordThrottle, mcpLimit, mode = 'project', engProject = null, engNames = NAMES, engTimeZone = DEFAULT_ENG_TIME_ZONE, help = null, hostSignsIn = true, trackerLinks = null, hostKey = 'ed25519', hostKeyNext = null, hostless = false, localOnly = false, now } = {}) {
   const dbName = `pm_test_${name}_${randomBytes(4).toString('hex')}`;
   const adminUrl = new URL(TEST_DATABASE_URL);
   const admin = new pg.Client(adminUrl.href);
@@ -81,6 +81,8 @@ export async function startTracker(name, { sessionHours = 12, slackWebhookUrl = 
     hostPublicKeyNext: hostless ? null : (hostNext?.publicKey ?? null),
     sessionMs: sessionHours * 3_600_000,
     secure: false,
+    // `localOnly`: a Tracker this machine alone reaches (LOCAL_ONLY=yes), as the repository's compose.yml runs one.
+    localOnly,
     // Under a folder whose name starts with a dot, as a checkout under `.claude/` is: the pages still serve.
     webDir: await mkdtemp(join(tmpdir(), '.pm-web-')),
     // A project's Tracker or the company's, and the one project whose engineering batches it takes.

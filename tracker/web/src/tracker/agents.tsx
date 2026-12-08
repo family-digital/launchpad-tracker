@@ -1,8 +1,9 @@
 import { useId, useRef, useState, type CSSProperties } from 'react';
 
 import { useAgentChange, useAgents } from '../api/agents.ts';
+import { useMe } from '../api/session.ts';
 import type { Agent, AgentMade, AgentScope } from '../api/types.ts';
-import { AGENTS_MAX, AGENT_NAME_MAX, addedWords, agentDraftOf, cantWords, connectionOf, scopeWordsOf, type AgentDraft } from '../lib/agents.ts';
+import { AGENTS_MAX, AGENT_NAME_MAX, addedWords, agentDraftOf, cantWords, connectionOf, connectsWords, scopeWordsOf, type AgentDraft } from '../lib/agents.ts';
 import { usedWords } from '../lib/keys.ts';
 import { messageOf } from '../lib/format.ts';
 import { ConfirmDialog, FONT, HouseNote, Press } from '../ui/house.tsx';
@@ -24,6 +25,8 @@ const SCOPE_OPTIONS = AGENT_SCOPES.map((s) => ({ value: s, label: SCOPE_LABEL[s]
 /** A key just made, shown this once: the key, the MCP endpoint, the header and a curl to try, each with Copy. */
 function KeyNote({ made, onDone }: { made: AgentMade; onDone: () => void }) {
   const { toast } = useTrackerCtx();
+  // Whether this machine alone reaches the Tracker (LOCAL_ONLY), so the program connects over plain HTTP, from here.
+  const localOnly = useMe().data?.localOnly === true;
   const c = connectionOf(window.location.origin, made.key);
   const rows: [string, string][] = [['Its key', made.key], ['MCP endpoint', c.url], ['Header', c.header], ['Try it', c.curl]];
   const copy = async (what: string, text: string) => {
@@ -38,7 +41,7 @@ function KeyNote({ made, onDone }: { made: AgentMade; onDone: () => void }) {
     <HouseNote tone="accent" role="status">
       <div data-lt-agent-key style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
         <span>
-          Copy {made.agent.name}’s key now: it won’t be shown again. Its program connects to this Tracker’s MCP endpoint with the key in a header, over https. It may {SCOPE_LABEL[made.agent.scope].toLowerCase()}.
+          Copy {made.agent.name}’s key now: it won’t be shown again. {connectsWords(localOnly)} It may {SCOPE_LABEL[made.agent.scope].toLowerCase()}.
         </span>
         {rows.map(([label, text]) => (
           <div key={label} style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>

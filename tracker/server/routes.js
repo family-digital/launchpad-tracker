@@ -56,14 +56,14 @@ export function mountPeople(app, { config, store, needs, modules = MODULES, now 
 
   // Who is signed in (null when no one) and what they may do here, the ways in this Tracker offers
   // (the host app's, whether its link signs people in, Google's, an emailed link, a password), what it
-  // is (a project's or the company's), the team guide's address for this caller (or null), and what each
-  // module adds (server/modules.js, `me`). Staff (`trackers.read`) are also sent every Tracker the team runs, this one
+  // is (a project's or the company's), whether this machine alone reaches it (LOCAL_ONLY), the team guide's address
+  // for this caller (or null), and what each module adds (server/modules.js, `me`). Staff (`trackers.read`) are also sent every Tracker the team runs, this one
   // marked; no one else is sent it, nor told there is one: it names every client (server/trackerLinks.js).
   app.get('/api/me', (req, res) => {
     const host = { name: config.hostName, url: config.hostUrl, signsIn: config.hostSignsIn !== false, google: Boolean(config.google), email: Boolean(config.mail), password: true };
     const person = req.person ?? null;
     const trackers = config.trackerLinks && person && may(person, 'trackers.read', config) ? { trackers: trackersAnswer(config.trackerLinks, config.appUrl) } : {};
-    res.json({ person: person ? personAnswer(person, config) : null, host, mode: modeOf(config), help: helpFor(person, config), ...moduleMe({ person, config }, modules), ...trackers });
+    res.json({ person: person ? personAnswer(person, config) : null, host, mode: modeOf(config), localOnly: config.localOnly === true, help: helpFor(person, config), ...moduleMe({ person, config }, modules), ...trackers });
   });
 
   app.post('/api/sign-out', async (req, res) => {

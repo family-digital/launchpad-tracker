@@ -3,13 +3,15 @@
  * A deployed Tracker, checked from outside: the last step of every deploy.
  *
  *   node scripts/smoke.js https://tracker.example.com
+ *   node scripts/smoke.js http://localhost:3000               # the repository's compose.yml, on your own machine
  *   node scripts/smoke.js http://127.0.0.1:3000 --sign-in     # TRACKER_SIGNING_KEY set
  *
- * Its health and database, who it says signs people in, its page and that
- * page's own script, and that a call is refused to no one. `--sign-in` also
- * signs a client in with the host's key and reads the Tracker, which makes a
- * person named "Smoke test": for a fresh deployment (CI's image check), never
- * a customer's. Prints each check; exits 1 at the first that fails.
+ * Its health and database, who it says signs people in (the host app, or,
+ * with none, its own page), its page and that page's own script, and that a
+ * call is refused to no one. `--sign-in` also signs a client in with the host's
+ * key and reads the Tracker, which makes a person named "Smoke test": for a
+ * fresh deployment with a host app (CI's image check), never one people
+ * already use. Prints each check; exits 1 at the first that fails.
  */
 import { parseArgs } from 'node:util';
 
@@ -39,10 +41,19 @@ await check('healthy, its database answering', async () => {
   const res = await fetch(`${base}/healthz`);
   expect(res.status === 200 && (await res.json()).ok === true, `healthz answered ${res.status}`);
 });
-await check('names the host that signs people in', async () => {
-  const me = await (await fetch(`${base}/api/me`)).json();
-  expect(me.person === null && me.host?.name && me.host?.url, JSON.stringify(me));
-  return `${me.host.name}, ${me.host.url}`;
+/** `/api/me`, signed out: who it says signs people in. */
+let me = null;
+await check('says who signs people in', async () => {
+  me = await (await fetch(`${base}/api/me`)).json();
+  expect(me.person === null && me.host, JSON.stringify(me));
+  // A host app is its name and its address, both; with none, the Tracker's own page signs people in, with a password at least.
+  if (me.host.name || me.host.url) {
+    expect(me.host.name && me.host.url, `a host app needs its name and its address: ${JSON.stringify(me.host)}`);
+    return `the host app, ${me.host.name}, ${me.host.url}`;
+  }
+  expect(me.host.password === true, `no host app, and no other way in: ${JSON.stringify(me.host)}`);
+  const ways = ['a password', me.host.google ? 'Google' : null, me.host.email ? 'an emailed link' : null].filter(Boolean);
+  return `no host app: its own page, with ${ways.join(', ')}${me.localOnly ? ', for this machine alone' : ''}`;
 });
 await check('serves its page and the page’s own script', async () => {
   const res = await fetch(`${base}/`);
@@ -61,6 +72,7 @@ await check('refuses the Tracker to no one', async () => {
 
 if (values['sign-in']) {
   await check('signs a client in from the host’s link and reads the Tracker', async () => {
+    expect(me.host.name, 'this Tracker has no host app, so there is no host’s link to sign in with: leave out --sign-in');
     const href = signInLink({ appUrl: base, privateKey: readPrivateKey(process.env.TRACKER_SIGNING_KEY), sub: 'smoke-test', name: 'Smoke test', role: 'client' });
     const signed = await fetch(href, { redirect: 'manual' });
     const cookie = signed.headers.get('set-cookie')?.split(';')[0];

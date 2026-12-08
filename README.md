@@ -10,9 +10,10 @@ let agents work on it. A **template** sets a Tracker up for one kind of project:
 tasks to start from, the method, the prompts an agent follows and the reference pages a person
 reads.
 
-The **[Tracker application](tracker/)** is a service of its own, one per project, with its own
-Postgres database: its Overall, Current week, Scope and Engineering views, people and their roles,
-agents with keys of their own, and an MCP endpoint through which agents take and finish tasks. The
+The **[Tracker application](tracker/)** runs on your own machine, with its own Postgres database,
+in two commands (and on a server later, when other people need to reach it): its Overall, Current
+week, Scope and Engineering views, people and their roles, agents with keys of their own, and an MCP
+endpoint through which agents take and finish tasks. The
 **[session command line](src/launchpad_tracker/)**, `launchpad-tracker`, works a plan on a Tracker
 and pushes a template's plan into one.
 
@@ -51,17 +52,22 @@ secret without the secret ever reaching the model, the agent harness or the tool
 
 5. Work the tasks in wave order, starting with wave 0 (changes that touch nothing running). The
    [playbook](templates/pqc-migration/playbook.md) explains each wave and who decides what.
-6. Optionally, run a Tracker ([tracker/README.md](tracker/README.md)) and push the plan and the
-   tasks into it. A template's links are relative to its folder, so give `push` the folder's
-   address (where your copy of the template can be read):
+6. Optionally, run a Tracker on your own machine and push the plan and the tasks into it. With
+   Docker, from this repository:
 
    ```sh
-   uv tool install .                # or: uv sync, then uv run launchpad-tracker ...
-   # a session's key, made where the Tracker runs: node scripts/session-key.js --name "pqc session"
-   export TRACKER_URL=https://tracker.example.com TRACKER_KEY=pmp_...
-   launchpad-tracker push templates/pqc-migration/plan.json --base-url <the folder's address>
-   launchpad-tracker push queue.json --base-url <the folder's address>
+   docker compose up -d --build --wait     # the Tracker and its own Postgres, at http://localhost:3000
+   docker compose exec tracker node scripts/set-password.js --email you@example.com --name "Your Name" --role admin
+   docker compose exec tracker node scripts/session-key.js --name "pqc session"
+   uv tool install .                       # or: uv sync, then uv run launchpad-tracker ...
+   export TRACKER_URL=http://localhost:3000 TRACKER_KEY=pmp_...   # the key the last command printed
+   launchpad-tracker push templates/pqc-migration/plan.json
+   launchpad-tracker push queue.json
    ```
+
+   The second command prints your password, once: sign in with it at <http://localhost:3000>.
+   [tracker/README.md](tracker/README.md) says the rest: linking each task to its page
+   (`--base-url`), Claude Code and agents, and putting a Tracker on a server.
 
 [prompts/README.md](templates/pqc-migration/prompts/README.md) gives the full order, and
 [AGENTS.md](AGENTS.md) tells any agent how to use the prompts.
@@ -80,7 +86,8 @@ secret without the secret ever reaching the model, the agent harness or the tool
 
 | Path | What it is |
 |---|---|
-| [`tracker/`](tracker/) | The Tracker application: its server (Node, Postgres), its pages (React), its MCP endpoint, its browser flows and its deploy files (a container image, Docker Compose, Kubernetes). [`tracker/README.md`](tracker/README.md) says how to deploy and work on it; [`tracker/docs/API.md`](tracker/docs/API.md) is its calls |
+| [`tracker/`](tracker/) | The Tracker application: its server (Node, Postgres), its pages (React), its MCP endpoint, its browser flows and its deploy files (a container image, Docker Compose, Kubernetes). [`tracker/README.md`](tracker/README.md) says how to run it, on your own machine or on a server, and how to work on it; [`tracker/docs/API.md`](tracker/docs/API.md) is its calls |
+| [`compose.yml`](compose.yml) | A Tracker on your own machine: `docker compose up -d --build --wait` |
 | [`src/launchpad_tracker/`](src/launchpad_tracker/) | The session command line, `launchpad-tracker`: `next`, `take`, `done`, `status`, `edit`, `history`, `show`, `check` and `push` on a Tracker, and `queue --check` for queue files. Python's standard library only |
 | [`tests/`](tests/) | The command line's tests |
 | [`templates/`](templates/) | Templates. [`README.md`](templates/README.md) says what a template is and how to write one |

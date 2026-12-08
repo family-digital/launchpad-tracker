@@ -1,0 +1,56 @@
+# A Tracker on your own machine: the app and its own Postgres, at http://localhost:3000. From this folder (or any
+# folder under it):
+#
+#   docker compose up -d --build --wait
+#   docker compose exec tracker node scripts/set-password.js --email you@example.com --name "Your Name" --role admin
+#
+# The second prints the first admin's password, once. tracker/README.md, "On your own machine", says the rest. There
+# is nothing to set: no host app, no Google, no mail, no Slack. TRACKER_PORT changes the port (3000).
+#
+# Its data is in the `tracker-data` volume: `docker compose down` keeps it, `docker compose down -v` deletes it.
+#
+# Only this machine reaches it. Its port is bound to 127.0.0.1, so LOCAL_ONLY takes an agent's or a session's key
+# over plain HTTP (no call crosses the network). Postgres listens on no port: only on a Unix socket in a volume that
+# the app alone mounts, so it needs no password. For a Tracker other people reach, over https, see tracker/README.md,
+# "On a server".
+name: launchpad-tracker
+
+services:
+  tracker:
+    build: tracker
+    environment:
+      APP_URL: http://localhost:${TRACKER_PORT:-3000}
+      LOCAL_ONLY: "yes"
+      # Postgres's socket, in the volume below: the address's host is its folder.
+      DATABASE_URL: postgres://tracker@%2Fvar%2Frun%2Fpostgresql/tracker
+    volumes:
+      - postgres-socket:/var/run/postgresql
+    ports:
+      - 127.0.0.1:${TRACKER_PORT:-3000}:3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18-alpine@sha256:ff64c9e3bdf8e2120107d3559de8db314e8305f7e38c5105903c6295876738ff
+    # No TCP listener at all: the socket alone, which only a container that mounts its volume can reach.
+    command: ["postgres", "-c", "listen_addresses="]
+    environment:
+      POSTGRES_USER: tracker
+      POSTGRES_DB: tracker
+      # Trust over the socket: there is no port for anyone else to try.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - tracker-data:/var/lib/postgresql
+      - postgres-socket:/var/run/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "tracker"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  tracker-data:
+  postgres-socket:

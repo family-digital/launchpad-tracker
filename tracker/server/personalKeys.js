@@ -36,6 +36,8 @@ export const KEY_SAYS = Object.freeze({
   agentRefused: 'That agent’s key is wrong or revoked, or the agent was removed. An admin makes it a new one in People.',
   agentPlainHttp: 'An agent’s key is taken over https alone. Use the Tracker’s https address, and have an admin make the agent a new key in People: this one crossed the network readable.',
   agentCompany: 'The company’s Tracker takes no agents.',
+  // Said after the kind's own refusal (`KEY_PLAIN_HTTP`) on a Tracker this machine alone reaches (LOCAL_ONLY).
+  notThisMachine: 'This Tracker is for its own machine alone (LOCAL_ONLY): it takes such a key over plain HTTP only at http://localhost, 127.0.0.1 or [::1], and this call named another address, as a call from across the network does.',
 });
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
@@ -49,6 +51,26 @@ export function cameOverPlainHttp({ forwardedProto, remoteAddress }) {
   const proto = typeof forwardedProto === 'string' ? forwardedProto.split(',')[0].trim().toLowerCase() : '';
   if (proto) return proto !== 'https';
   return !LOOPBACK.has(remoteAddress ?? '');
+}
+
+/** This machine's names in an address, as a URL's `hostname` gives them. */
+export const THIS_MACHINE = Object.freeze(['localhost', '127.0.0.1', '[::1]']);
+/** A `Host` header's shape: a name or an IPv4 address, or an IPv6 address in brackets, and a port or none. */
+const HOST_RE = /^(?:\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::\d{1,5})?$/i;
+
+/**
+ * Whether a request's `Host` names this machine: localhost, 127.0.0.1 or [::1] (any spelling of
+ * them an address takes, any case), with any port or none. A Tracker this machine alone reaches
+ * (LOCAL_ONLY) takes a key that works unattended over plain HTTP only so: a caller across the
+ * network names the machine's address or name instead. No `Host`, or one of any other shape, is not.
+ */
+export function namesThisMachine(host) {
+  if (typeof host !== 'string' || !HOST_RE.test(host)) return false;
+  try {
+    return THIS_MACHINE.includes(new URL(`http://${host}`).hostname);
+  } catch {
+    return false;
+  }
 }
 
 /** The personal key in a request's `Authorization`, or null. Any other Bearer value (the agent's key) is no personal key. */

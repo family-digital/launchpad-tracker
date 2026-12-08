@@ -1,6 +1,6 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-# One customer's Tracker: copy this folder (deploy/k8s/overlays/<customer>),
+# One Tracker: copy this folder (deploy/k8s/overlays/<name>, one per Tracker),
 # change what is marked, make its Secret once, then apply it:
 #
 #   kubectl create namespace tracker-example

@@ -149,10 +149,13 @@ revocation cannot be undone.
 
 The prompts in [prompts/](prompts/) are plain markdown that any agent can follow;
 [prompts/README.md](prompts/README.md) gives the order. Each carries its own safety rules. With
-the Launchpad Tracker, push [plan.json](plan.json) to create the goals and starting tasks, and
-push the output of `tools/inventory_to_tasks.py` to add a task per finding. Each task links to its
-page relative to this folder, so give `push` the folder's address:
-`launchpad-tracker push plan.json --base-url <the folder's address>`.
+the Launchpad Tracker, which runs on your own machine
+([tracker/README.md](../../tracker/README.md), "On your own machine"), push [plan.json](plan.json)
+to create the goals and starting tasks, and push the output of `tools/inventory_to_tasks.py` to add
+a task per finding. Each task's page is relative to this folder: given the address where the folder
+can be read, `push` links it
+(`launchpad-tracker push plan.json --base-url <the folder's address>`); without one, each task
+shows its page's path, unlinked.
 
 When an agent must call an API that needs a credential (a cloud API, a vendor's status endpoint),
 run the repository's [secret-broker](../../secret-broker/) so the credential never enters the

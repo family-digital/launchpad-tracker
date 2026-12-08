@@ -4,6 +4,7 @@
 // words; and every change to an item is kept with who made it and what it was.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { request } from 'node:http';
 import { promisify } from 'node:util';
 import { after, before, beforeEach, test } from 'node:test';
 
@@ -22,14 +23,14 @@ before(async () => {
 after(() => t.close());
 beforeEach(() => t.reset());
 
-const script = (args, input = '') => {
-  const child = promisify(execFile)(process.execPath, ['scripts/session-key.js', ...args], { env: { ...process.env, DATABASE_URL: t.databaseUrl } });
+const script = (args, input = '', on = t) => {
+  const child = promisify(execFile)(process.execPath, ['scripts/session-key.js', ...args], { env: { ...process.env, DATABASE_URL: on.databaseUrl } });
   child.child.stdin.end(input);
   return child;
 };
-/** A session with a key of its own, as the script makes one: `{ name, key }`, a caller as `t.call` takes one. */
-async function session(name) {
-  const { stdout } = await script(['--name', name]);
+/** A session with a key of its own, as the script makes one (on `on`, this suite's Tracker unless given): `{ name, key }`, a caller as `t.call` takes one. */
+async function session(name, on = t) {
+  const { stdout } = await script(['--name', name], '', on);
   const key = /shown this once: (pmp_[0-9a-f]{64})/.exec(stdout)?.[1];
   assert.ok(key, stdout);
   return { name, key };
@@ -272,6 +273,56 @@ test('a session’s key sent over plain http is refused', async () => {
   // A person's own key by address is not held to this (the owner, 2026-11-20).
   const made = await t.ok(await t.send(dev, 'POST', '/api/me/keys', { label: 'laptop' }), 201);
   assert.equal((await t.ok(await t.call({ key: made.key }, `${T}/next`, over('http')))).task.title, 'The tables');
+});
+
+/** A call with `key` that names `host` in its `Host` header, as a caller who reached the Tracker at that address sends it (fetch sends its own). */
+function callNaming(on, host, key, path, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const req = request(new URL(path, on.base), { headers: { Host: host, Authorization: `Bearer ${key}`, ...headers } }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => (body += chunk));
+      res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(body) }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+test('on a Tracker this machine alone reaches (LOCAL_ONLY), a session’s key and an agent’s are taken over plain http when the call names this machine, and refused, saying why, when it names another', async () => {
+  // As the repository's compose.yml runs one: its port bound to 127.0.0.1, this machine's calls come from the
+  // container network's gateway, which looks to the Tracker like any address but loopback, and name localhost.
+  const local = await startTracker('session_local', { localOnly: true });
+  try {
+    const ada = await local.person('Ada Admin', 'admin');
+    await local.ok(await local.send(ada, 'POST', `${T}/tasks`, { title: 'The tables', doneCheck: 'the tests pass' }), 201);
+    const studio = await session('studio-local', local);
+    const { key: agentKey } = await local.ok(await local.send(ada, 'POST', '/api/agents', { name: 'Builder', scope: 'work' }), 201);
+    const plain = { 'X-Forwarded-Proto': 'http' };
+    // The pages are told, so Agents says how a program connects here.
+    assert.equal((await local.ok(await local.call(null, '/api/me'))).localOnly, true);
+    for (const host of ['localhost:3000', '127.0.0.1:3000', '[::1]:3000', 'localhost']) {
+      assert.equal((await callNaming(local, host, studio.key, `${T}/next`, plain)).body.task?.title, 'The tables', host);
+      assert.equal((await callNaming(local, host, agentKey, T, plain)).status, 200, host);
+    }
+    // Writing too (fetch names 127.0.0.1 and the port).
+    await local.ok(await local.call(studio, `${T}/tasks`, { method: 'POST', body: JSON.stringify({ title: 'Another' }), headers: plain }), 201);
+    // A call naming any other address came, or could have come, across the network: refused, in words that say so.
+    for (const host of ['192.0.2.10:3000', '192.0.2.10', 'made-up.example']) {
+      assert.deepEqual(await callNaming(local, host, studio.key, `${T}/next`, plain), { status: 403, body: { error: `${KEY_SAYS.plainHttp} ${KEY_SAYS.notThisMachine}` } }, host);
+      assert.deepEqual(await callNaming(local, host, agentKey, T, plain), { status: 403, body: { error: `${KEY_SAYS.agentPlainHttp} ${KEY_SAYS.notThisMachine}` } }, host);
+    }
+    // Over https, as a proxy in front says, what it names doesn't matter, as on any Tracker; nor from loopback with no proxy.
+    assert.equal((await callNaming(local, '192.0.2.10:3000', studio.key, `${T}/next`, { 'X-Forwarded-Proto': 'https' })).status, 200);
+    assert.equal((await callNaming(local, '192.0.2.10:3000', agentKey, T, { 'X-Forwarded-Proto': 'https' })).status, 200);
+    assert.equal((await callNaming(local, '192.0.2.10:3000', studio.key, `${T}/next`)).status, 200);
+    assert.equal((await local.ok(await local.call(ada, T))).tasks.length, 2);
+  } finally {
+    await local.close();
+  }
+  // This suite's Tracker, run without it, refuses them whatever they name, in its own words.
+  const studio = await session('studio-2');
+  assert.deepEqual(await callNaming(t, 'localhost:3000', studio.key, `${T}/next`, { 'X-Forwarded-Proto': 'http' }), { status: 403, body: { error: KEY_SAYS.plainHttp } });
 });
 
 

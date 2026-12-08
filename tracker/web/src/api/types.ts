@@ -79,7 +79,7 @@ export type TrackerLink = ({ id: string } | { contract: string }) & { name: stri
  * (`trackers.read`) alone, every Tracker the team runs, for the switcher and the company's front door; and
  * what each module adds (server/modules.js, `me`).
  */
-export type Me = { person: Person | null; host: Host; mode?: 'project' | 'company'; help?: string | null; trackers?: TrackerLink[] };
+export type Me = { person: Person | null; host: Host; mode?: 'project' | 'company'; localOnly?: boolean; help?: string | null; trackers?: TrackerLink[] };
 
 /** A way a person signs in: the host app's link, Google, an emailed link, a password. */
 export type Via = 'host' | 'google' | 'email' | 'password';

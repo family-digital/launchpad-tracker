@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { AGENT_NAME_MAX, addedWords, agentDraftOf, cantWords, connectionOf, scopeWordsOf } from './agents.ts';
+import { AGENT_NAME_MAX, addedWords, agentDraftOf, cantWords, connectionOf, connectsWords, scopeWordsOf } from './agents.ts';
 
 test('each scope has a name and a line in plain words, in the server’s order', () => {
   const { scopes, label, says } = scopeWordsOf();
@@ -48,4 +48,11 @@ test('Agents says what an agent can’t do: engineering and People, after what a
   assert.equal(cantWords(), 'see engineering or change People');
   assert.equal(cantWords(['ring a bell']), 'ring a bell, see engineering or change People');
   assert.equal(cantWords(['ring a bell', 'file a form']), 'ring a bell, file a form, see engineering or change People');
+});
+
+test('Agents says how the program connects: over https, or from this machine on a Tracker it alone reaches (LOCAL_ONLY)', () => {
+  assert.equal(connectsWords(), 'Its program connects to this Tracker’s MCP endpoint with the key in a header, over https.');
+  assert.equal(connectsWords(false), connectsWords());
+  assert.equal(connectsWords(true), 'Its program connects to this Tracker’s MCP endpoint with the key in a header, from this machine: this Tracker takes an agent’s key over plain HTTP at http://localhost alone, never from another machine.');
+  assert.doesNotMatch(connectsWords(true), /over https/);
 });

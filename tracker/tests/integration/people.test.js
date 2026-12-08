@@ -31,7 +31,7 @@ test('the host’s link signs a person in: a session cookie a script can’t rea
   assert.match(signed.setCookie, /^pm_session=[0-9a-f]{64}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=43200$/, 'no Secure over plain HTTP');
   const person = await me(signed.cookie);
   assert.deepEqual({ ...person, id: typeof person.id }, { id: 'string', name: 'Ari', role: 'team', abilities: [...ROLE_ABILITIES.team, 'eng.read', 'help.read', 'trackers.read'] });
-  assert.deepEqual((await t.ok(await t.call(null, '/api/me'))), { person: null, host: { name: 'Meridian', url: 'https://app.example.com/office', signsIn: true, google: false, email: false, password: true }, mode: 'project', help: null }, 'a Tracker with no module: nothing of one');
+  assert.deepEqual((await t.ok(await t.call(null, '/api/me'))), { person: null, host: { name: 'Meridian', url: 'https://app.example.com/office', signsIn: true, google: false, email: false, password: true }, mode: 'project', localOnly: false, help: null }, 'a Tracker with no module: nothing of one');
 });
 
 test('the team guide is answered to the team and admins, at any email, by session or by key; never a client; signed out only where no client signs in; and whether the host signs people in', async () => {

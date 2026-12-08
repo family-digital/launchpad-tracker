@@ -4,7 +4,7 @@ kind: Kustomization
 # certificate), and the way in.
 # Not deployable on its own: an overlay names the namespace, the address, the
 # host app and the image (overlays/example is one to copy). Everything here is
-# named tracker-*, so it can live beside a customer's own app.
+# named tracker-*, so it can live beside the host app or any other.
 labels:
   - pairs:
       app.kubernetes.io/part-of: tracker

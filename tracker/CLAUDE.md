@@ -1,7 +1,8 @@
 # CLAUDE.md
 
-The Tracker: a project's tracker as a service of its own, one per customer, opened from the
-customer's app. Short on purpose; the rest is in the docs.
+The Tracker: a project's tracker as a service of its own, with its own database: on your own machine
+(the repository's `compose.yml`), or on a server for other people, one per project. Short on purpose; the
+rest is in the docs.
 
 - **[../DECISIONS.md](../DECISIONS.md)** is the repository's decisions and why; read an area's section
   before changing it. **[docs/API.md](docs/API.md)** is the contract between `server/` and `web/`, and what
@@ -14,7 +15,7 @@ customer's app. Short on purpose; the rest is in the docs.
   https, and nothing allowed because of what it says.
 - **Every check asks an ability** (`may(person, 'item.write')`), never a role's name; the pages ask
   the same of `/api/me`'s `abilities`.
-- **Nothing a customer sees names another customer**: no other client's name, people or repository
+- **Nothing one Tracker's people see names another's**: no other client's name, people or repository
   written into the pages; what a project calls things is its settings.
 - **Tests, two layers for every line**: the rules' unit tests, the calls against real Postgres
   (`tests/integration`, each suite its own database), and

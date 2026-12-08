@@ -67,6 +67,24 @@ test('the script hashes a password given itself on stdin, refuses a short one, a
   assert.equal(setPassword([...ROBIN.slice(0, 4), '--role', 'owner'], PASSWORD).status, 1);
 });
 
+test('with nothing on stdin the script makes the password, shows it once, and keeps only its hash: the first admin of a Tracker on your own machine', async () => {
+  const made = setPassword(ROBIN, '');
+  assert.equal(made.status, 0, made.err);
+  const [said, shown] = made.out.split('\n');
+  assert.equal(said, 'Made Robin (robin@studio.example), admin: they sign in with their email and that password.');
+  const password = /^The password, shown this once: (\S+)$/.exec(shown)?.[1];
+  assert.match(password, /^[a-z2-9]{5}(-[a-z2-9]{5}){3}$/, 'four groups of five, as People makes one');
+  assert.deepEqual((await signIn({ email: 'robin@studio.example', password })).body, { signedIn: true });
+  const { rows } = await t.db.pool.query("SELECT password_hash FROM logins WHERE source = 'password'");
+  assert.ok(rows.length === 1 && !rows[0].password_hash.includes(password), 'its hash, never the password');
+  // Again, for the same person: a new one, and the old one no longer opens.
+  const again = setPassword(['--email', 'robin@studio.example'], '');
+  const next = /The password, shown this once: (\S+)$/.exec(again.out)?.[1];
+  assert.ok(next && next !== password);
+  assert.equal((await signIn({ email: 'robin@studio.example', password })).status, 401);
+  assert.equal((await signIn({ email: 'robin@studio.example', password: next })).status, 200);
+});
+
 test('a wrong password and an email no one has get the one answer, and sign no one in', async () => {
   setPassword(ROBIN, PASSWORD);
   for (const body of [{ email: 'robin@studio.example', password: 'not the password at all' }, { email: 'nobody@studio.example', password: PASSWORD }]) {

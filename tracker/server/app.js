@@ -25,7 +25,7 @@ import { MODULES } from './modules.js';
 import { PEOPLE_SAYS, admitted, httpsOnly, isAgent, may } from './people.js';
 import { createPersonalKeyStore } from './personalKeyStore.js';
 import { mountPersonalKeys } from './personalKeyRoutes.js';
-import { KEY_PLAIN_HTTP, KEY_REFUSED, KEY_SAYS, cameOverPlainHttp, claimedKey } from './personalKeys.js';
+import { KEY_PLAIN_HTTP, KEY_REFUSED, KEY_SAYS, cameOverPlainHttp, claimedKey, namesThisMachine } from './personalKeys.js';
 import { mountPeople } from './routes.js';
 import { sessionTokenOf } from './signIn.js';
 import { mountTrackerAgent } from './tracker/agentRoutes.js';
@@ -112,14 +112,18 @@ export function createApp({
    * collector's key is the collector's and an agent's an agent's, and neither has a key of any
    * other kind. A session, the collector and an agent work unattended, so their keys are taken
    * over https alone: one set up with the by-address URL fails at its first call (a person's own
-   * key by address still works). The company's Tracker takes no agent's key.
+   * key by address still works). On a Tracker this machine alone reaches (`localOnly`) such a key
+   * is also taken over plain HTTP when the call names this machine in its `Host`; one naming any
+   * other address came, or could have come, across the network, and is refused saying so. The
+   * company's Tracker takes no agent's key.
    */
   async function keyCaller(req, claimed) {
     const found = claimed.key ? await keyStore.personOfKey(hashToken(claimed.key)) : null;
     const kind = found && (may(found, 'eng.ingest') ? 'collector' : isAgent(found) ? 'agent' : 'personal');
     if (!found || kind !== claimed.kind) return { status: 401, error: KEY_REFUSED[claimed.kind] };
     if (httpsOnly(found) && cameOverPlainHttp({ forwardedProto: req.headers['x-forwarded-proto'], remoteAddress: req.socket.remoteAddress })) {
-      return { status: 403, error: KEY_PLAIN_HTTP[kind] };
+      if (!config.localOnly) return { status: 403, error: KEY_PLAIN_HTTP[kind] };
+      if (!namesThisMachine(req.headers.host)) return { status: 403, error: `${KEY_PLAIN_HTTP[kind]} ${KEY_SAYS.notThisMachine}` };
     }
     if (!admitted(found, config)) return { status: 403, error: KEY_SAYS.agentCompany };
     const { keyId, ...person } = found;

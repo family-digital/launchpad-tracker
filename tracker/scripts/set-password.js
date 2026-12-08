@@ -11,16 +11,19 @@
  * the password itself, which is hashed here. Never on the command line, which
  * every user of the machine can read. Make the hash on your own machine
  * (`hashPassword`, server/passwords.js) and send only that, so the password
- * never reaches the server. Prints who now has a password.
+ * never reaches the server. With nothing on stdin, a password is made here
+ * (`makePassword`, as People makes one) and printed, this once, for its person
+ * to sign in with and change under Password: the first admin of a Tracker on
+ * your own machine. Prints who now has a password.
  */
 import { parseArgs } from 'node:util';
 
 import { createDb } from '../server/db.js';
-import { PASSWORD_HASH_RE, hashPassword, passwordProblem } from '../server/passwords.js';
+import { PASSWORD_HASH_RE, hashPassword, makePassword, passwordProblem } from '../server/passwords.js';
 import { ROLES, emailOf } from '../server/people.js';
 import { createStore } from '../server/store.js';
 
-const USAGE = `usage: node scripts/set-password.js --email <email> [--name <name>] [--role ${ROLES.join('|')}] < password-or-hash`;
+const USAGE = `usage: node scripts/set-password.js --email <email> [--name <name>] [--role ${ROLES.join('|')}] [< password-or-hash]`;
 
 async function main() {
   let values;
@@ -36,8 +39,11 @@ async function main() {
   if (values.role !== undefined && !ROLES.includes(values.role)) throw new Error(USAGE);
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is missing: the Tracker’s Postgres.');
   let given = '';
-  for await (const chunk of process.stdin) given += chunk;
+  if (!process.stdin.isTTY) for await (const chunk of process.stdin) given += chunk;
   given = given.replace(/\r?\n$/, '');
+  // Nothing given: one made here, shown once below.
+  const made = given ? null : makePassword();
+  if (made) given = made;
   let passwordHash = given;
   if (!PASSWORD_HASH_RE.test(given)) {
     const problem = passwordProblem(given);
@@ -49,8 +55,9 @@ async function main() {
     await db.migrate();
     const done = await createStore(db).setPassword({ email, name, role: values.role ?? null, passwordHash });
     if (done.refused) throw new Error(`No one here has ${email}: give --name and --role to make them.`);
-    const { person, made } = done;
-    console.log(`${made ? 'Made' : 'Set the password of'} ${person.name} (${person.email}), ${person.role}: they sign in with their email and that password.`);
+    const { person } = done;
+    console.log(`${done.made ? 'Made' : 'Set the password of'} ${person.name} (${person.email}), ${person.role}: they sign in with their email and that password.`);
+    if (made) console.log(`The password, shown this once: ${made}`);
   } finally {
     await db.close();
   }

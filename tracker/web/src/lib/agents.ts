@@ -66,6 +66,16 @@ export function connectionOf(origin: string, key: string): { url: string; header
   return { url, header, curl };
 }
 
+/**
+ * How an agent's program reaches the Tracker, as Agents says it when its key is made: over https, or, on a Tracker
+ * this machine alone reaches (`/api/me`'s `localOnly`), from this machine, where it is taken over plain HTTP.
+ */
+export function connectsWords(localOnly = false): string {
+  return localOnly
+    ? 'Its program connects to this Tracker’s MCP endpoint with the key in a header, from this machine: this Tracker takes an agent’s key over plain HTTP at http://localhost alone, never from another machine.'
+    : 'Its program connects to this Tracker’s MCP endpoint with the key in a header, over https.';
+}
+
 /** What an agent can't do, as Agents says it: what the modules say (`also`), then engineering and People, as a list in words. */
 export function cantWords(also: readonly string[] = []): string {
   const all = [...also, 'see engineering', 'change People'];

@@ -1098,7 +1098,11 @@ requests that fixed them name each one:
 
 ### CodeQL's first alerts, each fixed or dismissed with its reason
 - **What:** The ten alerts CodeQL raised when it was turned on are settled. Fixed and closed by the
-  rescan of `main`: 1, above. Dismissed, each with its reason in the alert:
+  rescan of `main`: 1 and 4, above. Alert 4 is the Google callback, now bounded in the app (20
+  waiting on Google at once), with the per-address limit at the proxy. The rescan most likely
+  closed it because the sign-in now runs in a callback the query doesn't follow, not because it
+  recognizes a bound the app keeps itself; the bound and the proxy's limit are what answer it.
+  Dismissed, each with its reason in the alert:
   - **2** `js/missing-rate-limiting`, `server/app.js`, the pages' fallback route (won't fix): it
     sends the one built `index.html` after checking it exists, as `express.static` does for every
     asset; it takes no input to the file system and signs no one in. Request rates are the TLS
@@ -1107,9 +1111,6 @@ requests that fixed them name each one:
     makes three random values and a redirect, and calls Google only for discovery, kept for an
     hour and fetched once for every call waiting on it. The per-address limit is the proxy's, which
     the README now sets on this path.
-  - **4** `js/missing-rate-limiting`, `server/googleRoutes.js`, the callback (won't fix): bounded
-    in the app, as above (20 waiting on Google at once), with the per-address limit at the proxy.
-    CodeQL recognizes only rate-limiting packages, not a bound the app keeps itself.
   - **5** `js/missing-rate-limiting`, `server/routes.js`, the host app's `/sign-in` (won't fix): a
     forged link costs one signature check (about 0.1 ms with a version 2 key, less with one key),
     and the database is read only when the signature holds; a good link opens once. The proxy's

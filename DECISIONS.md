@@ -289,3 +289,67 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
   repository there. It also keeps about 9 MB out of every clone. To replace the video, upload the
   new one in an issue or pull request on GitHub and swap the link.
 - **Reversible:** Yes.
+
+## 2026-12-08
+
+### secret-broker moves to a repository of its own once this hardening lands
+- **What:** After the hardening pull requests merge, `secret-broker/` moves to its own repository
+  with its history, its own CI, Dependabot, security policy and a copy of the licence. This
+  repository then points to it rather than carrying a copy, and only once the new one is public,
+  so nobody loses access.
+- **Why:** It is a separate product with its own Python project, its own users (anyone giving an
+  agent a credential, not only people running a migration), its own security reports and its own
+  releases. Nothing else in this repository calls it.
+- **Reversible:** Yes, until this repository drops its copy.
+
+### secret-broker installs from its lock, by hash, with `install.sh`
+- **What:** The README's install is `sh install.sh` in `secret-broker/` (`--aws` for the `aws`
+  extra). It exports the locked set from `uv.lock` with hashes (`uv export --locked`), builds the
+  broker's wheel with the locked build backend (`uv build --require-hashes`), fetches and checks
+  every file in a scratch environment, then makes `~/.local/share/secret-broker` afresh
+  (`uv venv --clear`, which will not clear a folder that is not an environment), fills it with
+  `uv pip sync --require-hashes`, adds the wheel with `--no-deps`, runs `uv pip check` and links
+  the command into `~/.local/bin`. `uv tool install ./secret-broker` is no longer documented. No
+  exported requirements file is committed: the script exports from the lock each time. CI runs the
+  script as the README says on Linux (Python 3.12 and 3.14) and macOS (3.14), runs the installed
+  command (`--help`, `--version`, `policy init`, `policy add`, `policy check`, `list`), installs
+  again with `--aws`, and runs it from copies of the folder with one hash changed in `uv.lock`
+  (idna, hatchling, pathspec), each of which must stop on that hash and link nothing.
+- **Why:** The broker runs beside credentials, so what it loads should be what was locked. With uv
+  0.13.9, `uv tool install ./secret-broker` ignores `uv.lock`: it installed cryptography 51.0.1,
+  uvicorn 0.56.0 and idna 3.21 where the lock has 51.0.0, 0.55.0 and 3.20. It checks no hash of a
+  runtime package either: a wrong hash passed through `--constraints`, `--with-requirements` and
+  `UV_REQUIRE_HASHES` alike, with uv's cache and without. `uv pip sync --require-hashes` (also
+  with the file already in uv's cache), `uv sync --locked` and `uv build --require-hashes` each
+  refused a wrong hash.
+  A committed export would go stale with every Dependabot update of `uv.lock` and fail CI until
+  someone remade it; exporting at install time keeps `uv.lock` the one list.
+- **Reversible:** Yes.
+
+### secret-broker's build backend is locked in its `uv.lock`
+- **What:** A `build` dependency group in `secret-broker/pyproject.toml` asks for what
+  `[build-system]` asks for (`hatchling>=1.33.0`; a test holds the two equal), so `uv.lock` pins
+  hatchling and what it needs by hash. `install.sh` and CI export that group and build the wheel and
+  sdist with it as `--build-constraints ... --require-hashes`. For the broker this closes the
+  2026-12-03 entry's "the build backend is fetched at build time and is not pinned by hash"; the
+  root's command line keeps `tools/requirements-build.txt`.
+- **Why:** One lock, kept current by Dependabot, rather than a second hashed file that nothing
+  updates; and the broker needs nothing from outside its folder.
+- **Reversible:** Yes.
+
+### Dependabot waits 7 days before proposing a new action or broker package
+- **What:** `cooldown: default-days: 7` on the `github-actions` entry and on the `uv` entry for
+  `/secret-broker`. Security updates are not delayed. Both ecosystems support it (verified
+  2026-12-08, https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference).
+- **Why:** A malicious release of a package or an action is often found and withdrawn within days.
+  Waiting keeps it out of the broker, which runs beside credentials, and out of CI.
+- **Reversible:** Yes.
+
+### CI fails on an action not pinned by commit SHA
+- **What:** The `secret-broker` job fails if any `uses:` in any workflow is not pinned to a full
+  40-character commit SHA. The job also runs on macOS (Python 3.14), as
+  `secret-broker (Python 3.14, macOS)`; the Linux runs keep their names, which the ruleset
+  requires, and the macOS run is not a required check.
+- **Why:** CONTRIBUTING.md asks for SHA pins; a check keeps them. Most people run the broker on a
+  laptop, often a Mac.
+- **Reversible:** Yes.

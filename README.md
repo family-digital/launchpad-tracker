@@ -1,6 +1,8 @@
 # Launchpad Tracker
 
-An open-source project tracker for people and agents, with templates.
+A source-available project tracker for people and agents, with templates.
+
+**Status:** no releases yet; the `main` branch is the supported version.
 
 https://github.com/user-attachments/assets/f70379cd-8345-416c-97c3-b1e218af6992
 
@@ -21,8 +23,9 @@ The first template is **[post-quantum migration](templates/pqc-migration/)**: mo
 public-key cryptography (RSA, elliptic curves) to the NIST post-quantum standards, highest risk
 first, with your own AI agent or by hand. A sister project in a repository of its own,
 **[secret-broker](https://github.com/family-digital/secret-broker)**, is an MCP server that lets
-an agent call a backend that needs a secret without the secret ever reaching the model, the agent
-harness or the tool results.
+an agent call a backend that needs a secret without the secret passing through the conversation;
+an agent that can run code as the broker's own OS account can still read it, as
+[its threat model](https://github.com/family-digital/secret-broker/blob/main/docs/threat-model.md) says.
 
 > The templates also work without the Tracker: every prompt, page and tool under `templates/` is
 > plain files you can use on their own.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import threading
 import urllib.parse
@@ -335,6 +336,97 @@ def test_a_session_takes_the_next_task_and_finishes_it_through_the_tracker(
     )
     with pytest.raises(Refused, match="can't be reached"):
         Tracker("http://127.0.0.1:9", KEY).next()
+
+
+@contextlib.contextmanager
+def serving(handler: type[BaseHTTPRequestHandler]) -> Iterator[str]:
+    """A server on this machine answering with `handler`, at the address yielded."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.parametrize("code", [301, 302, 303, 307, 308])
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_a_redirect_is_never_followed_so_the_key_stays_with_the_tracker(
+    code: int, method: str
+) -> None:
+    """urllib's own redirect copies every header, the key's among them, to wherever the answer
+    points (another host, or plain http after https). The Tracker never redirects, so a redirect
+    is refused, naming where it pointed, and nothing reaches the other server."""
+    reached: list[str | None] = []  # the Authorization of each call the other server got
+
+    class Elsewhere(BaseHTTPRequestHandler):
+        def _do(self) -> None:
+            reached.append(self.headers.get("Authorization"))
+            data = json.dumps({"task": None, "id": "t-1"}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        do_GET = do_POST = _do
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    with serving(Elsewhere) as elsewhere:
+        target = f"{elsewhere}/api/tracker/next"
+
+        class Redirecting(BaseHTTPRequestHandler):
+            def _do(self) -> None:
+                self.send_response(code)
+                self.send_header("Location", target)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            do_GET = do_POST = _do
+
+            def log_message(self, *args: object) -> None:
+                pass
+
+        with serving(Redirecting) as tracker_url:
+            tracker = Tracker(tracker_url, KEY)
+            try:
+                tracker.next() if method == "GET" else tracker.take("t-1")
+            except Refused as err:
+                said: str | None = str(err)
+            else:
+                said = None
+
+    assert reached == [], "the other server got the call, and the key with it"
+    path = "/api/tracker/next" if method == "GET" else "/api/tracker/tasks/t-1/take"
+    assert said == (
+        f"The Tracker at {tracker_url} answered {method} {path} with a redirect ({code}) to"
+        f" {target}. A key never follows a redirect, so nothing was sent there: check that"
+        " TRACKER_URL is the Tracker's own address."
+    )
+
+
+def test_a_redirect_on_the_same_server_is_refused_too_and_named_in_full() -> None:
+    calls: list[str] = []
+
+    class Moved(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            calls.append(self.path)
+            self.send_response(302)
+            self.send_header("Location", "/sign-in?next=%2Fapi")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    with serving(Moved) as tracker_url, pytest.raises(Refused) as refused:
+        Tracker(tracker_url, KEY).next()
+    assert calls == ["/api/tracker/next"], "asked once, and the redirect not followed"
+    assert f"with a redirect (302) to {tracker_url}/sign-in?next=%2Fapi." in str(refused.value)
+    assert refused.value.overridable is False
 
 
 def test_check_reads_the_tracker_and_names_what_is_wrong(

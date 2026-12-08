@@ -22,7 +22,10 @@ recommendation page, a new template, a fix.
    ```
 
    It comes with no list of names. If you keep one (names that must never appear in your copy),
-   give it as a hash file kept outside the repository: `--terms HASHES` or `LEAK_TERMS`.
+   give it as a hash file kept outside the repository: `--terms HASHES` or `LEAK_TERMS`. CI also
+   checks the maintainers' private terms when the Actions secret `LEAK_TERMS_HASHES` holds their
+   hash file; a run that gets no secrets (a pull request from a fork or from Dependabot) checks
+   the pattern rules alone, and says so.
 
 3. **No real secrets anywhere, including tests.** Tests generate the values they need.
 4. **Prompts keep their safety rules.** A prompt that can change anything says what it may change,

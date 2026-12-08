@@ -83,10 +83,12 @@ See [page 3](03-tls-clients-and-runtimes.md) for clients and runtimes.
 ### Cloudflare
 
 - Visitors: as of October 2022, every website and API served over TLS 1.3 supports hybrid
-  post-quantum key agreement, for clients that offer it. Origin:
-  "Automatic" key exchange is on by default and offers X25519MLKEM768 when the origin supports it;
-  a "Post-quantum hybrid" requirement makes the connection fail (error 525) if the origin does not
-  (verified 2026-12-03, <https://developers.cloudflare.com/ssl/post-quantum-cryptography/>,
+  post-quantum key agreement (first draft Kyber hybrids, now X25519MLKEM768; verified
+  2026-12-08, <https://blog.cloudflare.com/post-quantum-for-all/>,
+  <https://developers.cloudflare.com/ssl/post-quantum-cryptography/>), for clients that offer
+  it. Origin: "Automatic" key exchange is on by default and offers X25519MLKEM768 when the
+  origin supports it; a "Post-quantum hybrid" requirement makes the connection fail (error
+  525) if the origin does not (verified 2026-12-03, <https://developers.cloudflare.com/ssl/post-quantum-cryptography/>,
   <https://developers.cloudflare.com/ssl/post-quantum-cryptography/pqc-to-origin/>).
 - Change: make the origin support it (page 3), verify, then require it.
 

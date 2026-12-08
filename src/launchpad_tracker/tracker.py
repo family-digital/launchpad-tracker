@@ -27,8 +27,9 @@ names itself with --as NAME on any command, or TRACKER_AS, and the Tracker keeps
 each change it makes. Every change is kept in the task's history, with its --because as the
 reason: with one, take and done also take a task the Tracker would otherwise refuse (one that
 isn't to do, one someone else has, one that waits on open tasks), and the history says what the
-reason got past. A key is sent over https alone, or to this machine. What the Tracker refuses is
-printed in its own words. Standard library only.
+reason got past. A key is sent over https alone, or to this machine, and to the Tracker alone:
+no redirect is followed. What the Tracker refuses is printed in its own words. Standard library
+only.
 """
 
 from __future__ import annotations
@@ -118,6 +119,22 @@ class Refused(Exception):
         self.overridable = overridable
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Follows no redirect: each comes back as the HTTPError of its 30x.
+
+    urllib's own handler copies a request's headers, the key's `Authorization` among them, to
+    wherever the answer points: another host, or plain http after https. The Tracker's API never
+    redirects, so a redirect is a mistake in TRACKER_URL or something between here and there.
+    """
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+# Every call goes through this opener: urllib's usual handlers, with redirects refused.
+OPENER = urllib.request.build_opener(NoRedirect)
+
+
 class Tracker:
     """The calls a session makes, as the key's person, and as `agent` when it names one."""
 
@@ -144,9 +161,18 @@ class Tracker:
             f"{self.base}{path}", data=data, method=method, headers=headers
         )
         try:
-            with urllib.request.urlopen(request, timeout=30) as answer:
+            with OPENER.open(request, timeout=30) as answer:
                 return json.loads(answer.read().decode())
         except urllib.error.HTTPError as err:
+            location = err.headers.get("Location") if 300 <= err.code < 400 else None
+            if location:
+                err.close()
+                where = urllib.parse.urljoin(request.full_url, location)
+                raise Refused(
+                    f"The Tracker at {self.base} answered {method} {path} with a redirect"
+                    f" ({err.code}) to {where}. A key never follows a redirect, so nothing was"
+                    " sent there: check that TRACKER_URL is the Tracker's own address."
+                ) from err
             try:
                 refusal = json.loads(err.read().decode())
             except ValueError:

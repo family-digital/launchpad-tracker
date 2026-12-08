@@ -20,9 +20,11 @@ build/
 .claude/worktrees/
 .claude/settings.local.json
 
-# Never commit secrets or local broker state
+# Never commit secrets
 .env
 .env.*
+*.env
+!*.env.example
 *.pem
 *.key
 secrets.enc.json

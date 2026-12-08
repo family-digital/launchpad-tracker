@@ -22,15 +22,27 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # The pattern rules alone: no list of private terms is published. Maintainers who keep one run the
-      # check with it on their own machines (--terms, or LEAK_TERMS).
+      # The pattern rules, and the private terms when the secret LEAK_TERMS_HASHES holds a hash file
+      # (the output of `python3 tools/leak_check.py hash TERMS_FILE`). No list of terms is published:
+      # the hash file is written outside the checkout for this step alone and never printed. A pull
+      # request from a fork, or from Dependabot, gets no secret, and runs the pattern rules alone.
       - name: Files and commit messages
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          LEAK_TERMS_HASHES: ${{ secrets.LEAK_TERMS_HASHES }}
         run: |
           if [ -n "$BASE" ]; then span="$BASE..$HEAD"; else span="HEAD"; fi
-          python3 tools/leak_check.py --commits "$span"
+          if [ -n "$LEAK_TERMS_HASHES" ]; then
+            terms="$RUNNER_TEMP/leak-terms.hashes"
+            trap 'rm -f "$terms"' EXIT
+            (umask 077 && printf '%s\n' "$LEAK_TERMS_HASHES" > "$terms")
+            unset LEAK_TERMS_HASHES
+            python3 tools/leak_check.py --terms "$terms" --commits "$span"
+          else
+            echo "::notice title=leak check::No LEAK_TERMS_HASHES secret here (a fork's or Dependabot's pull request gets none): the pattern rules alone, no private terms."
+            python3 tools/leak_check.py --commits "$span"
+          fi
 
   repo:
     name: tools, templates and the command line

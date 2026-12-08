@@ -554,3 +554,108 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
 - **Why:** The audit anchor writes to the keychain on every call; without this, a test run on a
   laptop would write entries into the person's own keychain.
 - **Reversible:** Yes.
+
+### secret-broker: a secret's `paths` are matched by segment, and ambiguous paths are refused
+- **What:** A secret may list `paths`: `/v1/items` (exact, one trailing `/` ignored), `*` for one
+  segment, a last `**` for any number (none included). No `paths` means any path, as before. A
+  request path is decoded only where that is safe (escapes of unreserved characters, `%69` is `i`;
+  other escapes upper-cased), matched case-sensitively, and sent in that normal form. Refused
+  outright, with reason code `path`: dot segments (also when escaped or folded: `%2e`, fullwidth
+  `．`, `‥`), empty segments (`//`), raw or escaped `\` and `;`, escaped `/`, `%`, control
+  characters, invalid or overlong UTF-8, and characters whose NFKC form holds `/`, `\` or `;`. A
+  path outside the list is `path-not-allowed`. Every redirect hop's path is checked the same way.
+  Reasons never repeat the path.
+- **Why:** The review asked for an allow-list that a server cannot read as a different path. No
+  one normalisation matches every server (Tomcat reads `;`, IIS reads `\`, some proxies decode
+  twice), so the broker refuses what servers disagree on instead of choosing one reading. Matching
+  with case loses nothing: a request is allowed only when it spells an allowed path.
+- **Reversible:** Yes; loosening a refused form later is safe, tightening breaks callers.
+
+### secret-broker: the broker serves only a policy a person approved
+- **What:** `serve`, `set` and `delete` refuse a policy whose data (comments and layout aside)
+  differs from the last approved one, with an exact message naming `secret-broker policy approve`.
+  The approval is the policy's SHA-256 in the OS keychain, or sealed in the encrypted file when the
+  policy's default store is `file`; a copy, `policy.approved.json`, is used only to show changes and
+  only while its hash matches. `policy approve` lists what changed (secrets; their hosts, methods,
+  paths, placements, confirm and the rest; globals; the store) and asks for a 4-digit code it
+  prints; it runs only when standard input and output are terminals. `policy init`, `add` and
+  `remove` at a terminal approve their own change when the policy was approved before it. A
+  policy written before this change loads as it did and is refused until approved once. The
+  approval covers the data as it reads back from the file, not the data the command meant to
+  write (an empty `secrets` table is not written).
+- **Why:** An edit of the policy file (a file-writing tool, a prompt injection) could otherwise
+  widen it unseen. A person is "someone at a terminal who types a code": the strongest check
+  available without a second account or device. The threat model says it stops silent edits, not
+  an agent with a shell on the same account.
+- **Reversible:** Yes.
+
+### secret-broker: confirmation by the person, through MCP elicitation
+- **What:** A secret's `confirm` is `never` (default), `writes` (an `http_request` with POST, PUT,
+  PATCH or DELETE, any `sign`, any `generate_secret`) or `always`. Before such a call the broker
+  asks through the MCP client: tool, method, URL, which secret goes where, and the agent's body or
+  message (unprintable characters escaped, cut at 300 characters), never a value. Only a strict
+  boolean `allow: true` lets the call through. A decline, cancel, timeout, invalid answer, failed
+  request or a client without form elicitation refuses with an audit line (`confirm-declined`,
+  `-cancelled`, `-timeout`, `-invalid`, `-failed`, `-unsupported`). Before protocol 2026-07-28 the
+  broker sends `elicitation/create` during the call and waits `confirm_timeout_seconds` (new
+  global key, default 120, 1 to 1800); from 2026-07-28 the call returns an `InputRequiredResult`
+  whose state the SDK seals (AES-GCM, a key for this process, time to live of the timeout plus 300
+  seconds) and binds to the call, and the broker adds the time asked and a one-time number
+  (`confirm-reused` on a second use). The broker itself refuses an unconfirmed call
+  (`confirm-required`) or an answer for another call (`confirm-mismatch`), whatever calls it. A
+  confirmed request does not follow redirects. `policy add` sets `confirm = "writes"` when it gives
+  a secret a write method and no `confirm` is set, and says so.
+- **Why:** Limit 4 recommended a person approving writes in the harness; this puts the question
+  where the broker can enforce the answer. `never` stays the default so existing policies behave
+  as before. A redirect would send the secret where the person did not look. Checked against MCP
+  SDK 2.3.0 and Claude Code 2.1.339 (which speaks both forms and shows a dialog; its `Elicitation`
+  hooks can answer by themselves, which the threat model says).
+- **Reversible:** Yes.
+
+### secret-broker: request headers are allow-listed; ranges and method overrides are never sent
+- **What:** A request may send only: a default set (`Accept`, `Accept-Language`, `Cache-Control`,
+  `Content-Language`, `Content-Type`, `Idempotency-Key`, `If-Match`, `If-None-Match`,
+  `If-Modified-Since`, `If-Unmodified-Since`, `Prefer`, `User-Agent`, `X-Request-Id`), the headers
+  any secret is placed in, and the new global key `request_headers`. `Range`, `If-Range`,
+  `X-HTTP-Method-Override`, `X-HTTP-Method` and `X-Method-Override` are never sent and cannot be
+  added or used as a placement. A request that uses a secret may not name `_method` in a query
+  parameter name or anywhere in its body, whatever the content type (code `method-override`); a
+  request without a secret may. No per-secret header key: a header a secret needs is its placement.
+- **Why:** The review found that forwarding any other header let `Range` read a stored value back
+  in pieces redaction cannot match (R1) and let overrides run a method `methods` forbids (R2). An
+  allow-list closes the class rather than the two cases. `If-Range` only matters with `Range`, and
+  overrides change what `methods` checks, so no policy may allow them. Frameworks read `_method`
+  from form, JSON and query alike, and some ignore the content type, so the body check is textual;
+  without a secret the policy bounds no method, so nothing is gained by refusing it there.
+- **Reversible:** Yes; adding a header to the default set later is safe.
+
+### secret-broker: a wildcard over a public suffix is refused, by a short rule
+- **What:** A `*.` host in `hosts`, `allowed_hosts` or `allow_private` is refused when what
+  follows is a single label (`*.com`), a two-letter country code under a common shared second
+  level (`*.co.uk`, `*.com.au`, `*.gov.uk`), or at or under a short list of shared hosting domains
+  (`github.io`, `amazonaws.com`, `pages.dev`, `vercel.app`, `herokuapp.com` and others).
+- **Why:** The full Public Suffix List would add a runtime dependency or a vendored file that
+  changes monthly; the brief said take the smaller rule. Limit 8 says a shared domain not on the
+  list is still accepted.
+- **Reversible:** Yes.
+
+### secret-broker: policy names end at `\Z`, and `dump` writes only what reads back
+- **What:** The name, host, header, query and rate patterns end in `\Z`, not `$`. `dump` escapes
+  DEL and then checks its own text: it must be UTF-8, load as TOML and parse to the same policy,
+  or `dump` raises.
+- **Why:** Review R9 and R9b: `$` matched before a final newline, and JSON leaves DEL unescaped,
+  which TOML forbids, so `policy add` could write a policy the broker could not start with.
+- **Reversible:** Yes.
+
+### secret-broker: a confirmation names its caller, and is bound to it
+- **What:** Since HTTP callers have their own tokens, the question the person sees starts with
+  `Caller: <name>` (`stdio` for the stdio session), and the caller is part of the question's
+  digest. An answer given for one caller's call never lets another caller's identical call
+  through. A caller is never asked about a secret its token may not use: that call is refused
+  first (`caller-not-allowed`). The policy approval record keeps its own reserved name,
+  `__secret_broker_policy_approval__.<16 hex of the policy path>`, apart from the audit anchor's.
+- **Why:** The SDK binds the 2026-07-28 request state to the tool and its arguments but not to the
+  bearer-token caller (the broker's HTTP check sits outside the SDK's own auth), so without the
+  caller in the digest a second caller holding the first one's state and an allow could make the
+  call. A test shows that: it fails with the caller left out.
+- **Reversible:** Yes.

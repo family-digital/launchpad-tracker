@@ -161,3 +161,87 @@ jobs:
           HOST_URL: x
           HOST_PUBLIC_KEY: x
           POSTGRES_PASSWORD: x
+
+  local:
+    name: Tracker on your own machine, as the README runs it
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # The repository's root, where the README's commands run: compose.yml, the command line and the templates.
+    defaults:
+      run:
+        working-directory: .
+    env:
+      TRACKER_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: false
+      # The command line, as `uv tool install .`, with its build backend taken by hash (tools/requirements-build.txt),
+      # as ci.yml builds its wheel.
+      - name: The command line
+        run: |
+          uv tool install . --build-constraints tools/requirements-build.txt
+          uv tool dir --bin >> "$GITHUB_PATH"
+      # tracker/README.md, "On your own machine", command for command: the Tracker beside its own Postgres, nothing set,
+      # and the first admin, given a password made for them and shown once. Nothing on stdin, as at a terminal.
+      - name: Start it and make the first admin
+        run: |
+          docker compose up -d --build --wait
+          made="$(docker compose exec tracker node scripts/set-password.js --email you@example.com --name "Your Name" --role admin </dev/null)"
+          password="$(printf '%s\n' "$made" | sed -n 's/^The password, shown this once: //p')"
+          test -n "$password"
+          echo "::add-mask::$password"
+          echo "ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: The first admin signs in at http://localhost:3000
+        run: |
+          signs_in() {
+            curl -fsS -c "$RUNNER_TEMP/cookies" -H "Origin: $TRACKER_URL" -H 'Content-Type: application/json' \
+              --data "$(jq -n --arg password "$ADMIN_PASSWORD" '{email: "you@example.com", password: $password}')" \
+              "$TRACKER_URL/api/sign-in/password" | jq -e '.signedIn == true'
+            curl -fsS -b "$RUNNER_TEMP/cookies" "$TRACKER_URL/api/me" | jq -e '.person.name == "Your Name" and .person.role == "admin"'
+          }
+          signs_in
+          declare -f signs_in > "$RUNNER_TEMP/signs-in.sh"
+      # "A template's plan, from the command line": a session's key, made where the Tracker runs, taken over plain HTTP
+      # (LOCAL_ONLY); the post-quantum plan pushed, its links left out; then pushed again with the folder's address,
+      # which links them and makes nothing twice.
+      - name: A session's key, and the post-quantum plan pushed with the command line
+        run: |
+          made="$(docker compose exec tracker node scripts/session-key.js --name "pqc session" </dev/null)"
+          TRACKER_KEY="$(printf '%s\n' "$made" | sed -n 's/^The key, shown this once: //p')"
+          test -n "$TRACKER_KEY"
+          echo "::add-mask::$TRACKER_KEY"
+          export TRACKER_KEY
+          launchpad-tracker push templates/pqc-migration/plan.json
+          launchpad-tracker next
+          launchpad-tracker push templates/pqc-migration/plan.json \
+            --base-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/templates/pqc-migration/"
+          launchpad-tracker check
+          echo "TRACKER_KEY=$TRACKER_KEY" >> "$GITHUB_ENV"
+      - name: Every goal and task of the plan is there, once, each task linked to its page
+        run: |
+          plan=templates/pqc-migration/plan.json
+          curl -fsS -H "Authorization: Bearer $TRACKER_KEY" "$TRACKER_URL/api/tracker" > "$RUNNER_TEMP/tracker.json"
+          jq -e --slurpfile plan "$plan" '
+            ([.goals[] | select(.removed | not)] | length) == ($plan[0].goals | length)
+            and ([.tasks[] | select(.removed | not)] | length) == ([$plan[0].items[] | select(.status != "dropped")] | length)
+            and ([.tasks[] | select((.removed | not) and (.url // "" | startswith("https://")))] | length)
+                == ([$plan[0].items[] | select(.status != "dropped" and .url)] | length)
+          ' "$RUNNER_TEMP/tracker.json"
+      # "docker compose down stops it and keeps the data": started again, the admin and the plan are still there.
+      - name: Stopped and started again, its data kept
+        run: |
+          before="$(jq '[.tasks[] | select(.removed | not)] | length' "$RUNNER_TEMP/tracker.json")"
+          docker compose down
+          docker compose up -d --build --wait
+          . "$RUNNER_TEMP/signs-in.sh"
+          signs_in
+          curl -fsS -b "$RUNNER_TEMP/cookies" "$TRACKER_URL/api/tracker" | jq -e --argjson n "$before" '[.tasks[] | select(.removed | not)] | length == $n'
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down -v

@@ -1,5 +1,6 @@
-# One Tracker on one machine: the app and its own Postgres, for a customer
-# without a cluster (a cluster takes deploy/k8s instead).
+# One Tracker on a server, for other people: the app and its own Postgres, on a
+# machine without a cluster (a cluster takes deploy/k8s instead). On your own
+# machine, for you alone, the repository's compose.yml runs one with nothing to set.
 #
 #   cp deploy/tracker.env.example deploy/tracker.env    # and fill it in
 #   docker compose -f deploy/compose.yml --env-file deploy/tracker.env up -d --build

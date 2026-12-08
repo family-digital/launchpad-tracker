@@ -9,7 +9,7 @@
  * page's own script, and that a call is refused to no one. `--sign-in` also
  * signs a client in with the host's key and reads the Tracker, which makes a
  * person named "Smoke test": for a fresh deployment (CI's image check), never
- * a customer's. Prints each check; exits 1 at the first that fails.
+ * one people already use. Prints each check; exits 1 at the first that fails.
  */
 import { parseArgs } from 'node:util';
 

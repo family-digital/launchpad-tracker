@@ -2,7 +2,7 @@
   "name": "launchpad-tracker",
   "version": "0.2.0",
   "private": true,
-  "description": "The Tracker: a project's goals, tasks, dates and what it waits on, as a service of its own with its own database, deployed beside a customer's app and opened from it",
+  "description": "The Tracker: a project's goals, tasks, dates and what it waits on, as a service of its own with its own database, run on your own machine or on a server",
   "type": "module",
   "engines": {
     "node": ">=24"

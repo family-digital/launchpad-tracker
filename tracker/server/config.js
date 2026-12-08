@@ -329,6 +329,25 @@ export function readTls(env) {
   return { value: { plainHttp, tls: certFile ? Object.freeze({ port, certFile, keyFile }) : null } };
 }
 
+/** The names this machine goes by in an address, as a URL's `hostname` gives them. */
+const THIS_MACHINE = ['localhost', '127.0.0.1', '[::1]'];
+
+/**
+ * Whether this machine alone reaches the Tracker (`LOCAL_ONLY`, `yes` or `no`, `no` when left out): one run on
+ * someone's own machine, its port bound to 127.0.0.1, as the repository's compose.yml runs it. No call to it crosses
+ * the network, so a key that works unattended (a session's, an agent's, the collector's) is taken over plain HTTP from
+ * any address: in a container, this machine's calls come from the container network's gateway, not loopback. Only
+ * where `APP_URL` is plain HTTP on this machine (`appUrl`, null when it is missing and named already).
+ */
+export function readLocalOnly(env, appUrl) {
+  const localOnly = yesNo(env.LOCAL_ONLY, false);
+  if (localOnly === null) return { errors: ['LOCAL_ONLY must be yes or no: whether this machine alone reaches the Tracker (no, the default).'] };
+  if (localOnly && appUrl && !(appUrl.startsWith('http:') && THIS_MACHINE.includes(new URL(appUrl).hostname))) {
+    return { errors: [`LOCAL_ONLY=yes is for a Tracker this machine alone reaches, at http://localhost:<port> (or 127.0.0.1, or [::1]); APP_URL is ${appUrl}.`] };
+  }
+  return { value: localOnly };
+}
+
 /**
  * The settings, from `env`. Answers `{ value }` or `{ errors }` (every one),
  * so a deployment learns all it must fix at once.
@@ -344,6 +363,8 @@ export function readConfig(env = process.env) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) errors.push('PORT must be a port number.');
   const tls = readTls(env);
   if (tls.errors) errors.push(...tls.errors);
+  const local = readLocalOnly(env, appUrl);
+  if (local.errors) errors.push(...local.errors);
   const sessionHours = Number(env.SESSION_HOURS ?? 12);
   if (!Number.isFinite(sessionHours) || sessionHours <= 0 || sessionHours > 24 * 30) errors.push('SESSION_HOURS must be a number of hours, at most 720.');
   const help = readHelp(env);
@@ -399,6 +420,8 @@ export function readConfig(env = process.env) {
       trackerLinks: links.value,
       // Cookies are Secure, and HSTS sent, wherever the Tracker is served over HTTPS.
       secure: appUrl.startsWith('https:'),
+      // This machine alone reaches it (LOCAL_ONLY): a key that works unattended is taken over plain HTTP.
+      localOnly: local.value,
       webDir: env.WEB_DIR ?? new URL('../dist/web/', import.meta.url).pathname,
       // Each module's settings, by its name (null: off here).
       modules: Object.freeze(modules.value),

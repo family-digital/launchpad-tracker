@@ -112,13 +112,14 @@ export function createApp({
    * collector's key is the collector's and an agent's an agent's, and neither has a key of any
    * other kind. A session, the collector and an agent work unattended, so their keys are taken
    * over https alone: one set up with the by-address URL fails at its first call (a person's own
-   * key by address still works). The company's Tracker takes no agent's key.
+   * key by address still works), but on a Tracker this machine alone reaches (`localOnly`), where
+   * no call crosses the network. The company's Tracker takes no agent's key.
    */
   async function keyCaller(req, claimed) {
     const found = claimed.key ? await keyStore.personOfKey(hashToken(claimed.key)) : null;
     const kind = found && (may(found, 'eng.ingest') ? 'collector' : isAgent(found) ? 'agent' : 'personal');
     if (!found || kind !== claimed.kind) return { status: 401, error: KEY_REFUSED[claimed.kind] };
-    if (httpsOnly(found) && cameOverPlainHttp({ forwardedProto: req.headers['x-forwarded-proto'], remoteAddress: req.socket.remoteAddress })) {
+    if (httpsOnly(found) && !config.localOnly && cameOverPlainHttp({ forwardedProto: req.headers['x-forwarded-proto'], remoteAddress: req.socket.remoteAddress })) {
       return { status: 403, error: KEY_PLAIN_HTTP[kind] };
     }
     if (!admitted(found, config)) return { status: 403, error: KEY_SAYS.agentCompany };

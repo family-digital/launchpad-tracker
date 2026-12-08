@@ -69,8 +69,8 @@ read>" }` with its status. Dates are `YYYY-MM-DD`, times ISO 8601 with their zon
 
 ## Signing in from the host app
 
-The host app (the customer's own product, where its people already sign in) makes a link for the
-person who pressed "Tracker" and sends them to it:
+The host app (an app of yours where the people a Tracker is for already sign in) makes a link for
+the person who pressed "Tracker" and sends them to it:
 
 ```
 GET {APP_URL}/sign-in?token=<JWT>&next=<path>
@@ -387,7 +387,10 @@ A session that works the plan is a person of the role
 it takes; it signs nothing off and runs nothing of the project's. **Its key is taken over https alone**: a call
 with it that reached the Tracker over plain http (the by-address ports, or a proxy saying
 `X-Forwarded-Proto: http`) is a `403` in words, and the key should be made again. A call from the
-Tracker's own machine is let through. A person's own key is not held to this. No sign-in, invite or change of role gives that role. Whoever runs the Tracker makes
+Tracker's own machine is let through, and so is every call to a Tracker run with `LOCAL_ONLY=yes`
+(one this machine alone reaches, at `http://localhost:<port>`, as the repository's `compose.yml`
+runs it: in a container, this machine's calls come from the container network, not loopback). A
+person's own key is not held to this. No sign-in, invite or change of role gives that role. Whoever runs the Tracker makes
 the session and a personal key for it with `scripts/session-key.js --name <name>`; taking the
 person's access away on the People page ends the key. Its calls are open to anyone with
 `item.write`, and say who is working by the caller's name.
@@ -574,7 +577,8 @@ name, as a session's do, and its work stays its once it is removed.
 **Its key** is `pma_` and 64 hex characters, so a leaked one says what it is. It is shown once,
 when it is made, and only its SHA-256 is kept. It is taken over https alone: a call that reached
 the Tracker over plain http (`X-Forwarded-Proto: http`, or the by-address ports) is a `403` in
-words, and the agent needs a new key. A call from the Tracker's own machine is let through.
+words, and the agent needs a new key. A call from the Tracker's own machine is let through, and on
+a Tracker run with `LOCAL_ONLY=yes`, every call ("A session's work").
 
 **A Tracker holds at most 20 live agents**, each named 1–60 characters, a name no one here has
 (said any way), since a task's `session` is its taker's name. The company's Tracker has none.

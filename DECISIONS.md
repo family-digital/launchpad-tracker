@@ -352,4 +352,73 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
   requires, and the macOS run is not a required check.
 - **Why:** CONTRIBUTING.md asks for SHA pins; a check keeps them. Most people run the broker on a
   laptop, often a Mac.
+
+### The Tracker is documented and run local-first
+- **What:** The Tracker's default path is your own machine: `tracker/README.md` opens with "On your
+  own machine" (two commands from a fresh clone), then "Using it" (the command line and a template's
+  plan, Claude Code, agents, people and roles, bringing a plan in), then "On a server, for other
+  people" (the settings, a cluster or one machine behind TLS, the host app's sign-in link, the
+  `client` role, `TRACKER_LINKS`, Engineering), then "Working on it". The root README's step 6 runs
+  that Tracker. "Customer" is gone from the docs and deploy comments: a Tracker is for a project, a
+  team, or the people you run it for. No feature is removed. The server section says the licence
+  doesn't allow selling hosting of it.
+- **Why:** The repository's front door was local (clone, give your agent a prompt, run a tool), but
+  the Tracker read as a hosted, per-customer service: a stranger had no way to run one but an
+  operator's guide.
+- **Reversible:** Yes.
+
+### A Tracker on your own machine is the root's `compose.yml`
+- **What:** `compose.yml` at the repository's root (project `launchpad-tracker`) builds the image
+  from `tracker/` and runs it beside its own Postgres: `docker compose up -d --build --wait`, from
+  the root or any folder under it. `APP_URL` is `http://localhost:${TRACKER_PORT:-3000}`, the port
+  bound to 127.0.0.1 alone; no host app, Google, mail or Slack. Postgres listens on no TCP port
+  (`listen_addresses=`): the app reaches it over a Unix socket in a volume only the two mount, with
+  `trust` auth, so there is no database password to make or keep. The data is in the
+  `tracker-data` volume (`docker compose down` keeps it; `down -v` deletes it). `deploy/compose.yml`
+  stays the one machine behind a TLS proxy, for other people.
+- **Why:** The fewest commands a stranger can run, and that CI runs as written. A root file is found
+  by `docker compose` without `-f` from anywhere in the clone. With no port there is nothing for a
+  password to protect, and nothing to generate or lose.
+- **Reversible:** Yes.
+
+### `LOCAL_ONLY=yes`: unattended keys over plain HTTP on a Tracker this machine alone reaches
+- **What:** A new setting, `LOCAL_ONLY` (`yes` or `no`, `no` by default). With `yes`, a session's,
+  an agent's and the collector's keys are taken over plain HTTP from any address. It is refused
+  unless `APP_URL` is `http:` on `localhost`, `127.0.0.1` or `[::1]`. `compose.yml` sets it.
+- **Why:** Those keys are taken over https alone, with calls from the Tracker's own loopback let
+  through. In a container, a call from the machine's own browser or command line arrives from the
+  container network's gateway, not loopback, so `launchpad-tracker push` and every agent were
+  refused by a Tracker that no other machine can reach. Tying it to a local `APP_URL` keeps a
+  server's Tracker from turning it on by mistake.
+- **Reversible:** Yes.
+
+### The first admin's password is made and shown once
+- **What:** `scripts/set-password.js` with nothing on stdin makes a password (`makePassword`, four
+  groups of five, as People makes one), keeps only its hash and prints it this once; given a
+  password or a hash on stdin it does as before. The local quickstart's first admin gets one this
+  way and changes it under Password. There is no default password anywhere.
+- **Why:** A password typed at a terminal is echoed and kept in the shell's history; a fixed
+  default is a known password. `scripts/session-key.js` already makes its key the same way.
+- **Reversible:** Yes.
+
+### A template's plan pushed to a local Tracker is left unlinked unless given a web address
+- **What:** The local quickstart pushes `templates/pqc-migration/plan.json` without `--base-url`.
+  A folder on your machine has no address the pages could open (`plan.schema.json` and `push` take
+  an http or https address), so `push` leaves the links out, says which, and keeps each page's
+  path with its task. The docs say how to link them: push again with the address where the folder
+  can be read, such as `https://github.com/<owner>/<repo>/blob/main/templates/pqc-migration/` on
+  the git host it was cloned from. No address of the publisher's is written in.
+- **Why:** The honest answer for a local copy, and the same rule as "A template's links are relative
+  to its folder" (2026-12-04): no copy is pointed back at one place.
+- **Reversible:** Yes.
+
+### CI runs the local quickstart as the README writes it
+- **What:** `.github/workflows/tracker.yml` has a job, "Tracker on your own machine, as the README
+  runs it": from the root, `docker compose up -d --build --wait`, the first admin made with
+  `set-password.js` and signing in with the password it printed, a session's key from
+  `session-key.js`, the command line installed with `uv tool install .` (its build backend by
+  hash), `push` of the post-quantum plan unlinked and then with the folder's address, every goal and
+  task checked once each and linked, then `docker compose down` and up again with the admin and the
+  plan still there, and `down -v` at the end.
+- **Why:** What the README tells a stranger to run is what CI runs (2026-12-04).
 - **Reversible:** Yes.

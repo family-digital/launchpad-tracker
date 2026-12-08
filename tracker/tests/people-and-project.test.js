@@ -293,3 +293,20 @@ test('a deployment missing its settings is told every one at once; a host app is
   }
   assert.match(readConfig({ ...env, APP_URL: 'ftp://x' }).errors[0], /^APP_URL/);
 });
+
+test('LOCAL_ONLY: no unless set, and yes only where APP_URL is plain HTTP on this machine', () => {
+  assert.equal(readConfig(env).value.localOnly, false);
+  for (const appUrl of ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://[::1]:3000']) {
+    assert.equal(readConfig({ ...env, APP_URL: appUrl, LOCAL_ONLY: 'yes' }).value.localOnly, true, appUrl);
+    assert.equal(readConfig({ ...env, APP_URL: appUrl, LOCAL_ONLY: 'No' }).value.localOnly, false, appUrl);
+  }
+  // Anywhere else other machines may reach it, so a key that works unattended stays https alone.
+  for (const appUrl of ['https://tracker.example.com', 'https://localhost:3443', 'http://192.0.2.10:3000', 'http://tracker.localhost:3000']) {
+    const { errors } = readConfig({ ...env, APP_URL: appUrl, LOCAL_ONLY: 'yes' });
+    assert.deepEqual(errors, [`LOCAL_ONLY=yes is for a Tracker this machine alone reaches, at http://localhost:<port> (or 127.0.0.1, or [::1]); APP_URL is ${new URL(appUrl).origin}.`], appUrl);
+  }
+  assert.ok(readConfig({ ...env, LOCAL_ONLY: 'maybe' }).errors.some((e) => e.startsWith('LOCAL_ONLY must be yes or no')));
+  // With no APP_URL, APP_URL alone is named.
+  const { errors } = readConfig({ ...env, APP_URL: '', LOCAL_ONLY: 'yes' });
+  assert.deepEqual(errors.map((e) => e.split(' ')[0]), ['APP_URL']);
+});

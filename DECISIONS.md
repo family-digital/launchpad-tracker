@@ -452,3 +452,105 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
   Tracker's Dockerfile.
 - **Why:** The `docker` entry reads Dockerfiles; the compose files' pins went unwatched.
 - **Reversible:** Yes.
+
+### secret-broker: the audit log is a hash chain, its end anchored in the keychain
+- **What:** Each audit line carries `seq` and `prev`, the SHA-256 of the line before it (of
+  nothing, for the first). The latest seq and line hash are kept in the keychain, under the
+  policy's `keychain_service`, in an entry whose name starts `__secret_broker` (reserved) and
+  depends on the log's path. `secret-broker audit verify` checks every link and the anchor and
+  exits 1 on a broken link, a cut-off end or a changed last line. A writer that finds the anchor
+  ahead of the file continues the chain from the anchor, so the next call never hides a cut.
+  `serve --audit-anchor none` (and `audit verify --anchor none`) is for hosts without a keychain.
+  A failing anchor never fails a call: the broker warns once on stderr, and the next line that
+  can move it records how many lines it missed (`unanchored`).
+- **Why:** A plain chain shows an edit in the middle, not lines cut off the end; the anchor needs
+  a second place an edit of the file alone does not reach. A keyed chain (HMAC) would hide no
+  more from someone who can read the keychain, and would stop anyone verifying a shipped copy
+  without the key. The limit is stated in the threat model (limit 11): whatever runs as the
+  broker's account can rewrite both.
+- **Reversible:** Yes.
+
+### secret-broker: one chain for every broker process, by a lock file; rotation deletes nothing
+- **What:** Every append takes an exclusive `flock` on `audit.log.lock` (waiting up to 10
+  seconds), reads the end of the chain, appends one line and moves the anchor; `audit verify`
+  takes a shared lock, so the anchor matches the files it reads. At 10 MiB the file is renamed
+  `audit.log.N` (N one more than the highest), never deleted, and the chain runs on in a new file.
+  Lines appended after a partial line start on a new line. Windows uses `msvcrt.locking` (not
+  tested in CI).
+- **Why:** Over stdio there is one broker process per client session, all writing one file. One
+  chain keeps `verify` simple and the order of lines true; per-process chains would need merging.
+  `flock` locks belong to an open file, so threads exclude each other like processes do.
+  Deleting old files is left to a person, because a deletion by the broker would look the same as
+  one by someone hiding lines.
+- **Reversible:** Yes.
+
+### secret-broker: audit lines from before the chain are kept and reported, not checked
+- **What:** Lines without `seq` (from earlier versions) stay where they are. The first chained
+  line links to the last of them, and `verify` reports how many there are as not checked.
+- **Why:** They were never tamper-evident, and rewriting them would change the record. Linking to
+  the last one keeps a cut at that point visible.
+- **Reversible:** Yes.
+
+### secret-broker: a call whose audit line cannot be written is an error, and the broker stops
+- **What:** If an audit line cannot be written (an `OSError` or a lock that does not come), the
+  call's error says so in the broker's words; for a call that went through it says that, and to
+  not repeat it. The line is kept in memory (up to 1000; further ones are counted), and every
+  later call first writes the kept lines: while it cannot, the call is refused before anything is
+  read or sent (`audit-unavailable`, kept too). Kept lines keep their own times.
+- **Why:** The review of 2026-12-08 (R10) found a raw `OSError` reaching the MCP SDK after the
+  request was sent, and later calls going ahead with no record. Failing closed keeps the log
+  complete; a broker whose log cannot be written should not be sending credentials.
+- **Reversible:** Yes.
+
+### secret-broker: every audit field goes through the call's redactor
+- **What:** The broker passes each audit line's fields (host, method, secret names, reason,
+  caller) through the redactor that checks the call's answer before writing them.
+- **Why:** Defence in depth for the review's R3: a redirect to `https://<value>.evil.example.test/`
+  under a wildcard host put the value, lowercased, in the line's `host`. The source is fixed
+  separately; the log is shipped to log services on the promise that it never holds a value.
+- **Reversible:** Yes.
+
+### secret-broker: one token per HTTP caller, each limited to the secrets it lists
+- **What:** `token new --name NAME (--secrets A,B | --all-secrets)` (one of the two is required),
+  `token list` (names, secrets, created, last used from the audit log; never a token) and
+  `token revoke NAME`. `http-tokens.json` (mode 0600) holds each caller's SHA-256, secrets
+  (`"*"` for all) and creation time; a presented token is compared with every hash in constant
+  time. A caller's request that uses another secret, in a placeholder, `sign` or
+  `generate_secret`, is refused before a value is read or anything is sent, with the same words
+  as a secret that does not exist (the audit reason tells them apart: `caller-not-allowed`);
+  `list_secrets` shows it only its secrets. The caller reaches the broker through a context
+  variable the MCP SDK carries from the HTTP request to the tool call; over HTTP a call with no
+  caller is refused (`no-caller`). Every audit line names its caller: `stdio`, `cli` (token
+  commands) or the token's name; both are reserved. Names not yet in the policy are allowed, with
+  a note.
+- **Why:** The HTTP transport's one token gave every caller the policy's full authority (limit 10,
+  and `docs/hosting.md`'s next step). Requiring `--secrets` or `--all-secrets` makes the broad
+  token a stated choice, while still letting one person's broker serve everything. Limits stay
+  with the tokens, not in the policy: the policy says where a secret may go, the token file says
+  who may use it.
+- **Reversible:** Yes.
+
+### secret-broker: the token file is read again when it changes
+- **What:** The HTTP transport looks at the token file's identity, size and time on each request
+  and reads it again when they change; a file it cannot read refuses every caller.
+- **Why:** `token revoke` and `token new` take effect at the next request without a restart. The
+  review's R15 found a replaced token still accepted until a restart.
+- **Reversible:** Yes.
+
+### secret-broker: the one token of earlier versions becomes the caller `default`
+- **What:** When `http-token.sha256` exists and `http-tokens.json` does not, the next
+  `serve --http` or `token` command moves the hash into `http-tokens.json` as the caller
+  `default` with every secret, removes the old file and says so on stderr.
+- **Why:** Existing setups keep working with the authority they had, and the change is visible in
+  `token list` and in every audit line (`default`). Refusing to start would break running setups
+  for no gain in safety. This replaces the 2026-12-03 entry "one bearer token for the HTTP
+  transport".
+- **Reversible:** Yes: the hash can be written back to `http-token.sha256` by hand.
+
+### secret-broker: the tests never touch the real keychain
+- **What:** Every test runs with a keyring in memory (an autouse fixture), and every broker the
+  tests start in another process uses `tests/file_keyring.py`, a keyring in a file in the test's
+  folder, through `PYTHON_KEYRING_BACKEND`.
+- **Why:** The audit anchor writes to the keychain on every call; without this, a test run on a
+  laptop would write entries into the person's own keychain.
+- **Reversible:** Yes.

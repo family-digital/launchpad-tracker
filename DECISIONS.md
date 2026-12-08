@@ -479,8 +479,8 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
   seconds), reads the end of the chain, appends one line and moves the anchor; `audit verify`
   takes a shared lock, so the anchor matches the files it reads. At 10 MiB the file is renamed
   `audit.log.N` (N one more than the highest), never deleted, and the chain runs on in a new file.
-  Lines appended after a partial line start on a new line. Windows uses `msvcrt.locking` (not
-  tested in CI).
+  Lines appended after a partial line start on a new line. Windows uses `msvcrt.locking` (tested in
+  CI on Windows since a later entry of this day).
 - **Why:** Over stdio there is one broker process per client session, all writing one file. One
   chain keeps `verify` simple and the order of lines true; per-process chains would need merging.
   `flock` locks belong to an open file, so threads exclude each other like processes do.
@@ -852,4 +852,79 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
   they do not stop.
 - **Why:** They cut off the easy and accidental ways in, which is most of what happens. But a
   rule matches what is typed, not what runs, so calling them a boundary would mislead.
+- **Reversible:** Yes.
+
+### secret-broker: calls that send no secret have a rate limit, `no_secret_rate_limit`
+- **What:** The review's R5, what was left. A new global key, `no_secret_rate_limit` (default
+  `60/minute` when absent, any rate the per-secret `rate_limit` takes, `0/minute` included). Each
+  `http_request` without a placeholder and each `tls_info` takes one call from it before anything
+  is resolved, read or sent; past it the call is refused with the existing reason `rate-limit`.
+  It is counted per broker process and, within one, per caller: each HTTP caller and the stdio
+  session have their own count. Redirect hops do not count: only the last answer comes back.
+  `list_secrets` says the limit. `policy approve` lists a change of it.
+- **Why:** An answer that held an unsent value was withheld and charged to that secret, but a
+  "no" cost nothing, so an agent could test one list of guesses per call for as long as it liked.
+  Per caller, so one caller cannot use up another's calls, and the count goes with the token that
+  made the call. The default leaves room for a status check or a scan of the policy's hosts with
+  `tls_info`. An absent key reads as the default and is not written by `policy init` or `add`, so
+  a policy approved before it existed reads as the same data and stays approved (approval hashes
+  the file's data, not the parsed policy). Limit 7 says what is left: one call still carries many
+  guesses.
+- **Reversible:** Yes.
+
+### secret-broker: a secret the caller may not use is redacted as `[REDACTED]`, without its name
+- **What:** The redactor takes a set of names to mark without a name, in every form it finds. The
+  broker builds each call's redactor with the secrets the caller may not use in that set. A
+  stored value of such a secret that cannot be read, or is too short, is refused as "another
+  stored value", not by name. The audit line, which goes through the same redactor, marks it the
+  same way; its `secrets` field still names it.
+- **Why:** List and refusals already hide another caller's secrets, and withheld answers say
+  "another stored value"; a marker or a refusal naming one told the caller it exists. An answer
+  that holds an unsent value is withheld before any marker shows, so the marker is defence in
+  depth; the two refusals were a real way to learn a name, and a test over HTTP shows both.
+- **Reversible:** Yes.
+
+### secret-broker: every question put to the person is in the audit log, answered or not
+- **What:** Just before a question goes to the client, in both ways of asking, the broker writes
+  a line with outcome `asked` (a new outcome, also for `audit show --outcome`) and reason
+  `confirm-asked` (a new code), naming the caller, tool, secrets, host and method. The call's own
+  line follows its answer, as before. If the line cannot be written, the question is not asked,
+  nothing is sent, and the broker stops sending until the log can be written. A call cancelled,
+  or whose client goes away, while its question is open is refused and logged as
+  `confirm-cancelled`, the same code as a person closing the question.
+- **Why:** With the 2026-07-28 protocol the question goes back with the call's result, and a
+  client that never calls again left no line; the broker has no later moment to write one, so it
+  writes when it asks. Writing the same line before a question asked during the call keeps one
+  rule ("every question asked is on record") and covers a broker killed while it waits. A
+  cancellation ended the call before its refusal was written: the refusal is now written in a
+  shielded step, and a call whose client went away while it was asked is refused rather than
+  made. Reusing `confirm-cancelled` keeps the codes few: in both cases no one allowed the call.
+- **Reversible:** Yes.
+
+### secret-broker's suite runs on Windows in CI; its files are written byte for byte
+- **What:** A CI job, `secret-broker (Python 3.14, Windows)` (`windows-latest`, not a required
+  check), runs the suite there, so the audit log's `msvcrt` locking is tested, including several
+  processes writing one chain. The broker opens its files with `O_BINARY`: on Windows a descriptor
+  from `os.open` is in text mode and wrote `a\n` as `a\r\n` (checked in that job), which put a
+  `\r` in every audit line's hash and broke the chain against its anchor. A rotation whose rename
+  fails with `PermissionError` (on Windows, while another program holds the log open, as
+  `audit show --follow` does) no longer fails the line: the line goes on the end, the broker says
+  so once on stderr, and the next line tries again. Tests that need POSIX modes, a
+  pseudo-terminal, or Linux or macOS process controls are skipped there with their reasons; one
+  of the doctor's tests called `os.geteuid` while being collected and is guarded.
+- **Why:** The `msvcrt` path had never run. Rotation was the one Windows difference large enough
+  to stop the broker (a log it cannot write stops all sending); waiting to rotate costs only a
+  larger file. The README's "On Windows" lists what differs.
+- **Reversible:** Yes.
+
+### secret-broker's hosting design approves the policy in the encrypted file, without a keychain
+- **What:** `docs/hosting.md` says that a container broker runs with `--audit-anchor none`, and
+  what that gives up (lines cut off the end, or a rewritten end, no longer show; the shipped copy
+  takes the anchor's place). It also says to make the policy's default store `file` with a
+  passphrase file there, each secret `store = "aws"`, so the approval is sealed in the encrypted
+  file: with the `aws` store as the default and no keychain, `serve` stops (checked: "the keychain
+  could not be read").
+- **Why:** The design as written could not start. The encrypted file holds no value then, only
+  the approval, and the review of the policy is the check that holds against whoever builds the
+  image.
 - **Reversible:** Yes.

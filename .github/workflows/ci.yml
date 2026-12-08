@@ -168,3 +168,25 @@ jobs:
           enable-cache: false
       - name: Separated mode, end to end
         run: sudo env GITHUB_ACTIONS=true bash secret-broker/tests/separated/run.sh secret-broker "$(command -v uv)"
+
+  # The broker's suite on Windows, where the audit log locks with msvcrt rather than flock. Not a
+  # required check. Tests that cannot run there are skipped with their reason.
+  secret-broker-windows:
+    name: secret-broker (Python 3.14, Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: secret-broker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+          enable-cache: false
+      - run: uv sync --locked
+      - run: uv run --locked python -c "import ssl, sys; print(sys.version, ssl.OPENSSL_VERSION)"
+      # tests/separated is the separated-mode job's (Linux, with sudo); -rs lists each skip's reason.
+      - run: uv run --locked pytest -rs --ignore=tests/separated

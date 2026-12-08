@@ -26,7 +26,7 @@ Urgency: **high for key exchange, and usually just a version or a configuration 
 - Host and user keys: Ed25519 now; the hybrid signature `ssh-mldsa44-ed25519` where both ends
   support it (below).
 
-OpenSSH versions (verified 2026-12-03, <https://www.openssh.com/releasenotes.html>):
+OpenSSH versions (verified 2026-12-08, <https://www.openssh.org/releasenotes.html>):
 
 | OpenSSH | Date | What changed |
 |---|---|---|
@@ -36,7 +36,7 @@ OpenSSH versions (verified 2026-12-03, <https://www.openssh.com/releasenotes.htm
 | 10.1 | 2025-10-06 | The client warns when a connection uses a key exchange that is not post-quantum (`WarnWeakCrypto`) |
 | 10.6 | 2026-10-06 | Hybrid `ssh-mldsa44-ed25519` signatures enabled; `sshd` gains `WarnWeakCrypto` |
 
-OpenSSH's own page on post-quantum SSH: <https://openssh.com/pq.html> (verified 2026-12-03).
+OpenSSH's own page on post-quantum SSH: <https://www.openssh.org/pq.html> (verified 2026-12-08).
 
 ## How, per stack
 

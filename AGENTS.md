@@ -31,7 +31,8 @@ With Claude Code, the same prompts are skills in [.claude/skills/](.claude/skill
 (`pqc-inventory-repo`, `pqc-plan`, `pqc-verify`, ...); each only points to its prompt.
 
 When a prompt needs a credential to call an API, use
-[secret-broker](https://github.com/family-digital/secret-broker) if the person runs it, so the value never enters your context.
+[secret-broker](https://github.com/family-digital/secret-broker) if the person runs it, so the value is not passed
+through your context ([its threat model](https://github.com/family-digital/secret-broker/blob/main/docs/threat-model.md) says where that stops).
 
 ## Changing this repository
 

@@ -4,6 +4,16 @@ Each entry: what was decided, why, and whether it can be reversed. Newest last. 
 application's own rules are described in [tracker/README.md](tracker/README.md),
 [tracker/CLAUDE.md](tracker/CLAUDE.md) and [tracker/docs/API.md](tracker/docs/API.md).
 
+Entries about secret-broker were made while it lived in this repository, until it moved to
+[its own repository](https://github.com/family-digital/secret-broker) on 2026-12-08 (the last
+entry of that day); its decisions continue in that repository's `DECISIONS.md`. R1–R15 in them
+are the findings of the maintainers' security review of secret-broker on 2026-12-08; the pull
+requests that fixed them name each one:
+[#20](https://github.com/family-digital/launchpad-tracker/pull/20),
+[#22](https://github.com/family-digital/launchpad-tracker/pull/22),
+[#24](https://github.com/family-digital/launchpad-tracker/pull/24) and
+[#26](https://github.com/family-digital/launchpad-tracker/pull/26).
+
 ## 2026-12-03
 
 ### Tooling: uv with hashed lock files, Actions pinned by commit SHA
@@ -356,6 +366,7 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
   requires, and the macOS run is not a required check.
 - **Why:** CONTRIBUTING.md asks for SHA pins; a check keeps them. Most people run the broker on a
   laptop, often a Mac.
+- **Reversible:** Yes.
 
 ### The Tracker is documented and run local-first
 - **What:** The Tracker's default path is your own machine: `tracker/README.md` opens with "On your
@@ -639,8 +650,8 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
   level (`*.co.uk`, `*.com.au`, `*.gov.uk`), or at or under a short list of shared hosting domains
   (`github.io`, `amazonaws.com`, `pages.dev`, `vercel.app`, `herokuapp.com` and others).
 - **Why:** The full Public Suffix List would add a runtime dependency or a vendored file that
-  changes monthly; the brief said take the smaller rule. Limit 8 says a shared domain not on the
-  list is still accepted.
+  changes monthly; the short rule covers the cases that matter. Limit 8 says a shared domain not
+  on the list is still accepted.
 - **Reversible:** Yes.
 
 ### secret-broker: policy names end at `\Z`, and `dump` writes only what reads back
@@ -750,9 +761,8 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
 
 ### secret-broker has no user interface of its own
 - **What:** No web or desktop UI. The moments a person acts are: values entered with
-  `secret-broker set` (hidden prompt); approvals shown by the MCP client through elicitation (your
-  `confirm`); what happened, with `secret-broker audit show` (sb-audit's PR) and
-  `secret-broker doctor` (sb-account's PR).
+  `secret-broker set` (hidden prompt); approvals shown by the MCP client through elicitation (a
+  secret's `confirm`); what happened, with `secret-broker audit show` and `secret-broker doctor`.
 - **Why:** A local page that can set values or change the policy is new attack surface, reachable
   from web pages in the person's browser and from the agent's own account. The client's dialog is
   where the person already is, and the model can't answer it.
@@ -941,8 +951,72 @@ application's own rules are described in [tracker/README.md](tracker/README.md),
   docstring no longer claims an allowance for "Launchpad Tracker" that the code never had. The
   broker's earlier entries above stay as history; their paths are those of this repository before
   the move.
-- **Why:** Rollins asked on 2026-12-08 to pull the broker out of this repository and make its own
-  repository public. Two copies would drift, and broker reports and fixes belong in one place.
-  This change merges just before the new repository is made public, in the order he gave, so its
-  links fail for those few minutes only.
+- **Why:** The broker is a product of its own, with its own users, security reports and releases
+  (the entry above on its move). Two copies would drift, and broker reports and fixes belong in
+  one place.
 - **Reversible:** Yes: restore the folder from 21b4c25, or link to a release of the new repository.
+
+### The command line follows no redirect
+- **What:** `launchpad-tracker` sends every call through an opener whose redirect handler follows
+  nothing. A 30x answer with a `Location` is refused, naming the address it pointed to, and
+  nothing is sent there; the Tracker's API never redirects. `tests/test_tracker.py` holds it with
+  two servers on this machine, the first redirecting to the second (301, 302, 303, 307 and 308,
+  for a GET and a POST): before the change, the second received the key.
+- **Why:** urllib's default redirect handler copies a request's headers, `Authorization` among
+  them, to the new address, whatever its host and even from https to http. A redirect could carry
+  the key to another host, or across the network in the clear, against the module's rule that a
+  key goes over https alone, or to this machine (the command line's line in SECURITY.md).
+- **Reversible:** Yes, though following redirects would need the key dropped from any hop that
+  leaves the Tracker's own address.
+
+### CI's leak check reads the maintainers' private terms from a secret
+- **What:** When the Actions secret `LEAK_TERMS_HASHES` is set, the `leak check` job writes it to
+  a file in the runner's temporary folder (mode 0600, deleted when the step ends, outside the
+  checkout) and runs `tools/leak_check.py --terms` with it. The secret holds a hash file as
+  `python3 tools/leak_check.py hash TERMS_FILE` prints it: `#` comment lines, one `salt <hex>`
+  line, then one salted SHA-256 digest per line. A run that gets no secret (a pull request from a
+  fork, or from Dependabot) checks the pattern rules alone and says so in a notice. The job keeps
+  `contents: read` and `persist-credentials: false`, and the secret is never printed. This is the
+  way the 2026-12-04 entry "The leak check comes with no term list" left open, and it replaces
+  that entry's "CI runs the pattern rules alone".
+- **Why:** With no list, CI could not catch a person's name, and one reached this file unflagged.
+  A finding prints the phrase it matched, which the checked text already shows; the digests and
+  the salt stay in the secret.
+- **Reversible:** Yes: without the secret, the job runs the pattern rules alone.
+
+### `*.env` files are never committed, except examples
+- **What:** The root `.gitignore` ignores `*.env` and keeps `*.env.example`, beside `.env` and
+  `.env.*`. Its comment no longer mentions broker state.
+- **Why:** The deploy docs have an operator copy `tracker/deploy/tracker.env.example` to
+  `tracker.env` and fill in passwords, and that file was not ignored. The example stays tracked
+  (and a `.env.example`, which `.env.*` used to ignore, may now be committed).
+- **Reversible:** Yes.
+
+### The front pages say source-available, the status, and the broker's limit
+- **What:** The README calls the project source-available, as its licence section says, and says
+  that there are no releases yet and `main` is the supported version, as SECURITY.md does. Where
+  the README, AGENTS.md and the post-quantum playbook describe secret-broker, they say a value is
+  not passed through the conversation or the agent's context, and link the broker's threat model
+  for where that stops: an agent that can run code as the broker's OS account can still take
+  every value.
+- **Why:** "Open source" is wrong for MIT with the Commons Clause, and "never reaches the model"
+  promised more than the broker's own threat model does.
+- **Reversible:** Yes, as documentation.
+
+### The post-quantum template has a README
+- **What:** `templates/pqc-migration/README.md` says what the template is and points to the
+  recommendations' index, the playbook and the prompts' order, with a table of the rest of the
+  folder. `tools/check_template.py` neither requires nor forbids one, and the blank template has
+  none.
+- **Why:** The README and its layout table link to the folder, where GitHub showed a bare list of
+  files.
+- **Reversible:** Yes.
+
+### This log gives reasons, not who asked, and says where its finding numbers come from
+- **What:** Entries say why, not who asked: the entry moving secret-broker out gives its reason,
+  and words about how the work was divided are gone. A note under the header says that broker
+  entries end with its move and what R1–R15 are, linking the four pull requests that name them
+  (each names only the findings it fixed). The entry on SHA pins has its missing Reversible line.
+- **Why:** The repository is public and names no people; a reason still holds when the people
+  change, and a finding number with no source explains nothing.
+- **Reversible:** Yes, as documentation.

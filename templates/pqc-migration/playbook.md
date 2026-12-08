@@ -158,7 +158,8 @@ can be read, `push` links it
 shows its page's path, unlinked.
 
 When an agent must call an API that needs a credential (a cloud API, a vendor's status endpoint),
-run [secret-broker](https://github.com/family-digital/secret-broker) so the credential never enters the agent's context.
+run [secret-broker](https://github.com/family-digital/secret-broker) so the credential is not passed through the agent's
+context ([its threat model](https://github.com/family-digital/secret-broker/blob/main/docs/threat-model.md) lists the limits).
 
 ## How to test it worked
 

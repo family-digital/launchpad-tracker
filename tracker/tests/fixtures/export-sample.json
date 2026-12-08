@@ -1,7 +1,7 @@
 {
  "takenAt": "2026-11-18T12:13:00Z",
  "mode": "daily",
- "artifact": "https://artifact.example/plans/studio-website",
+ "source": "https://plans.example/studio-website",
  "collections": {
   "tasks": [
    {

@@ -9,15 +9,15 @@ import {
   importedSentence,
   leftEmptySentence,
   matchPeople,
-  parseArtifactExport,
+  parseTrackerExport,
   peopleMap,
-  type ArtifactDoc,
-  type ArtifactExport,
+  type ExportDoc,
+  type TrackerExport,
   type ImportKind,
 } from './tracker-import.ts';
 
-const doc = (id: string, data: Record<string, unknown>): ArtifactDoc => ({ id, version: 1, updatedAt: null, data });
-const ex = (collections: ArtifactExport['collections']): ArtifactExport => ({ takenAt: '2026-11-18T12:13:00Z', mode: 'daily', collections });
+const doc = (id: string, data: Record<string, unknown>): ExportDoc => ({ id, version: 1, updatedAt: null, data });
+const ex = (collections: TrackerExport['collections']): TrackerExport => ({ takenAt: '2026-11-18T12:13:00Z', mode: 'daily', collections });
 /** A stand-in module's import: a copy's peals are dates, and its chimes a kind of its own. */
 const RUNG: readonly ImportKind[] = [
   { kind: 'dates', one: 'date', many: 'dates', collections: ['peals'] },
@@ -26,9 +26,9 @@ const RUNG: readonly ImportKind[] = [
 
 test('a daily copy is read as one; anything else is refused in words before anything is sent', () => {
   const good = ex({ goals: [doc('g-a', { name: 'G' })], tasks: [], people: [] });
-  assert.deepEqual(parseArtifactExport(JSON.stringify(good)), { value: good });
+  assert.deepEqual(parseTrackerExport(JSON.stringify(good)), { value: good });
   for (const text of ['not json', '[]', '{}', '{"collections":[]}', '{"collections":{"people":[]}}', JSON.stringify({ collections: { goals: 'x' } }), JSON.stringify({ collections: { tasks: [{ id: 't-1' }] } }), JSON.stringify({ collections: { tasks: [{ id: 1, data: {} }] } })]) {
-    assert.deepEqual(parseArtifactExport(text), { error: NOT_AN_EXPORT }, text.slice(0, 40));
+    assert.deepEqual(parseTrackerExport(text), { error: NOT_AN_EXPORT }, text.slice(0, 40));
   }
 });
 

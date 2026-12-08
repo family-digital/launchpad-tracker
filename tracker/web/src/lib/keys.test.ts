@@ -15,7 +15,7 @@ test('each Trackerâ€™s server has a name of its own, so a second Tracker doesnâ€
     ['https://harbor.trackers.harbor.example', 'tracker-harbor-trackers'],
     ['https://studio.example', 'tracker-studio'],
     ['https://tracker.example.com', 'tracker-example'],
-    ['https://tracker.client.co.uk', 'tracker-client'],
+    ['https://tracker.client.co.example', 'tracker-client'],
     ['https://www.example.com', 'tracker-example'],
     ['http://localhost:5173', 'tracker-localhost-5173'],
     ['http://127.0.0.1:4310', 'tracker-127-0-0-1-4310'],

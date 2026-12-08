@@ -409,7 +409,7 @@ export const isAgentMatch = (t: TrackerTask) => t.setBy === 'agent' && Boolean(t
 /** A flag: a pill in its tone, a short mark set apart (`chip`), or a pill set apart (`aside`); `road`, drawn on the road too. */
 export type Flag = { tone: Tone | 'aside' | 'chip'; text: string; title?: string; road?: boolean };
 
-/** A task's flags, in the artifact's order: a module's (`RulesPart.flags`), risk 3, missed or behind, needs an owner, extra. */
+/** A task's flags, in their order: a module's (`RulesPart.flags`), risk 3, missed or behind, needs an owner, extra. */
 export function taskFlags(m: Model, t: TrackerTask): Flag[] {
   const { plan } = m.cal.words;
   const flags: Flag[] = m.cal.parts.flatMap((p) => p.flags?.(m, t) ?? []);
@@ -452,7 +452,7 @@ export type Pace = {
 };
 
 /**
- * The pace (the artifact's `paceModel`): done and the plan's size each Monday
+ * The pace: done and the plan's size each Monday
  * since week 1, and, from two full weeks of finishes recorded here, where done
  * is heading at the last four weeks' pace (fastest, most likely, slowest),
  * not counting hold weeks.
@@ -584,7 +584,7 @@ export type BandPart = {
 };
 
 /**
- * Where done is heading against the project's dates (the artifact's
+ * Where done is heading against the project's dates (the band's
  * headline): the first of the plan's dates it reaches in time, how far past
  * the one before; past them all, against a module's dates (`RulesPart.course`), else the plan's last.
  */
@@ -670,7 +670,7 @@ export function goalStart(m: Model, id: string): number {
   return T(m.goalById.get(id)?.from);
 }
 
-/** The road's span, a Monday to past the last date (and never past the project's end plus 45 days), as the artifact draws it. */
+/** The road's span, a Monday to past the last date (and never past the project's end plus 45 days). */
 export function roadSpan(m: Model): { a: number; b: number } {
   const TODAY = T(m.today);
   const dates = [TODAY - 14 * DAY, T(m.cal.end) + 10 * DAY];
@@ -729,8 +729,7 @@ export function rulerFlags(m: Model, a: number, b: number, x: (t: number) => num
 /* ---- this week ------------------------------------------------------------------------- */
 
 /**
- * A week's targets laid out Monday to Friday by goal (the artifact's
- * `renderWeek`): each goal a lane, each task a clip from its start to its end
+ * A week's targets laid out Monday to Friday by goal: each goal a lane, each task a clip from its start to its end
  * within the week, packed into as few rows as fit.
  */
 export function weekLanes(m: Model, week: string): { goal: TrackerGoal | null; goalId: string | null; tasks: TrackerTask[]; clips: { t: TrackerTask; s: number; e: number; row: number }[] }[] {

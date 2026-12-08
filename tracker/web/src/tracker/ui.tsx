@@ -44,7 +44,7 @@ export function useTrackerCtx(): TrackerCtx {
   return ctx;
 }
 
-/** A goal's colour (1–8; 8 for none), the artifact's palette. */
+/** A goal's colour (1–8; 8 for none), from the theme's palette. */
 export const goalColor = (g: Pick<TrackerGoal, 'color'> | null | undefined) => TT.goals[((g?.color ?? 8) - 1 + 8) % 8];
 /** A person's colour by their place on the team; a quiet grey for no one. */
 export const personColor = (slot: number) => (slot ? TT.people[slot - 1] : TT.faint);
@@ -81,7 +81,7 @@ export const Chip = ({ children, title }: { children: string; title?: string }) 
   </span>
 );
 
-/** A task's flags, in the artifact's order. */
+/** A task's flags, in their order (`taskFlags`). */
 export function Flags({ flags }: { flags: readonly Flag[] }) {
   if (!flags.length) return null;
   return (
@@ -134,7 +134,7 @@ export const GoalTag = ({ g }: { g: TrackerGoal }) => (
 export function SegBar({ done, doing, total }: { done: number; doing: number; total: number }) {
   if (!total) return <span style={{ fontSize: 12, color: TT.faint }}>No tasks</span>;
   const rest = total - done - doing;
-  // In progress is striped, as the artifact draws it, so a bar of work under way never reads as finished.
+  // In progress is striped, so a bar of work under way never reads as finished.
   return (
     <span role="img" aria-label={`${done} done, ${doing} in progress, ${rest} to go`} style={{ display: 'flex', gap: 2, height: 8, borderRadius: 4, overflow: 'hidden', background: TT.hair, minWidth: 60, flex: 1 }}>
       {done ? <i style={{ flex: done, background: TT.good }} /> : null}

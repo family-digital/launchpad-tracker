@@ -378,7 +378,7 @@ test('the key opens only the agent’s calls: no session, so every other call is
   }
 });
 
-test('the agent reads what people read, adds proposals by the artifact’s ids, and never changes what a person set', async () => {
+test('the agent reads what people read, adds proposals by ids of its own, and never changes what a person set', async () => {
   const boss = await t.person('Ada Admin', 'admin');
   const { key } = await t.ok(await t.send(boss, 'POST', `${T}/agent-key`), 201);
   const bot = t.agent(key);
@@ -405,7 +405,7 @@ test('the agent reads what people read, adds proposals by the artifact’s ids, 
   assert.equal((await t.send(bot, 'POST', `${A}/tasks`, { title: 'From anywhere' }, { origin: 'https://evil.example' })).status, 201, 'the agent’s calls carry no cookie, so no Origin is asked');
 });
 
-test('the agent’s runs and its daily copy, in the artifact’s shape', async () => {
+test('the agent’s runs and its daily copy, in the export’s shape', async () => {
   const boss = await t.person('Ada Admin', 'admin');
   const { key } = await t.ok(await t.send(boss, 'POST', `${T}/agent-key`), 201);
   const bot = t.agent(key);
@@ -426,9 +426,9 @@ test('the agent’s runs and its daily copy, in the artifact’s shape', async (
   assert.equal(JSON.stringify(copy).includes(key), false);
 });
 
-// ---- the import from the artifact ---------------------------------------------------------------
+// ---- the import of an export -------------------------------------------------------------------
 
-const EXPORT = new URL('../fixtures/artifact-sample.json', import.meta.url);
+const EXPORT = new URL('../fixtures/export-sample.json', import.meta.url);
 const exportOf = async () => JSON.parse(await readFile(EXPORT, 'utf8'));
 
 test('the import: an invented daily export, its counts and a sample of its fields, all or nothing, refused over data unless replace', async () => {
@@ -476,6 +476,29 @@ test('the import: an invented daily export, its counts and a sample of its field
   assert.deepEqual(await t.json(await t.send(ari, 'POST', `${T}/import`, { ...body, people: { ari: 'u-nobody' } })), { status: 400, body: { error: 'people.ari names no one in this Tracker.' } });
   assert.equal((await t.send(ari, 'POST', `${T}/import`, { collections: 'x' })).status, 400);
   assert.equal((await t.send(ari, 'POST', `${T}/import`, { ...body, replace: 'yes' })).status, 400);
+});
+
+test('the import takes what the export gives: a Tracker’s daily copy comes back as it went out', async () => {
+  const ari = await t.person('Ari', 'admin');
+  const dev = await t.person('Dev Lee', 'team');
+  const { key } = await t.ok(await t.send(ari, 'POST', `${T}/agent-key`), 201);
+  const goal = await t.ok(await t.send(ari, 'POST', `${T}/goals`, { name: 'The new website', color: 2 }), 201);
+  const first = await t.ok(await t.send(ari, 'POST', `${T}/tasks`, { title: 'Write the copy', goal: goal.id, owner: dev.id, status: 'doing' }), 201);
+  await t.ok(await t.send(dev, 'POST', `${T}/tasks`, { title: 'Lay out the page', goal: goal.id, waitsOn: [first.id], doneCheck: 'the page renders', capabilities: ['aws:example'], queue: { budget: 'none' } }), 201);
+  const gone = await t.ok(await t.send(dev, 'POST', `${T}/tasks`, { title: 'Dropped' }), 201);
+  await t.ok(await t.send(dev, 'DELETE', `${T}/tasks/${gone.id}`));
+  await t.ok(await t.send(ari, 'POST', `${T}/dates`, { kind: 'milestone', title: 'Launch', target: '2026-12-01', goal: goal.id }), 201);
+  await t.ok(await t.send(t.agent(key), 'POST', `${A}/runs`, { mode: 'daily', ranAt: '2026-11-18T12:12:07Z', note: 'Nothing new' }), 201);
+  const before = await read(ari);
+
+  const copy = await t.ok(await t.call(t.agent(key), `${A}/export`));
+  const people = Object.fromEntries(copy.collections.people.map((p) => [p.id, p.id]));
+  const done = await t.ok(await t.send(ari, 'POST', `${T}/import`, { ...copy, people, replace: true }), 201);
+  assert.deepEqual(done.imported, { goals: 1, tasks: 3, dates: 1, runs: 1 });
+  assert.deepEqual(done.leftEmpty, [], 'every link came in');
+  const after = await read(ari);
+  for (const kind of ['goals', 'tasks', 'dates']) assert.deepEqual(after[kind], before[kind], kind);
+  assert.deepEqual([after.run.mode, after.run.ranAt, after.run.note], [before.run.mode, before.run.ranAt, before.run.note]);
 });
 
 test('tracker-import.js: the same import from files, people by the host’s id or their own; refused over data unless --replace', async () => {

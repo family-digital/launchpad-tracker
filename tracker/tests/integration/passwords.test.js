@@ -10,14 +10,15 @@ import { spawnSync } from 'node:child_process';
 import { after, before, beforeEach, test } from 'node:test';
 
 import { INVITE_SAYS } from '../../server/invites.js';
-import { PASSWORD_SAYS, createThrottle, hashPassword } from '../../server/passwords.js';
+import { PASSWORD_BUSY_SECONDS, PASSWORD_SAYS, createThrottle, hashPassword } from '../../server/passwords.js';
 import { startTracker } from './harness.js';
 
 const SCRIPT = new URL('../../scripts/set-password.js', import.meta.url).pathname;
 let t;
 let clock = 0;
 before(async () => {
-  t = await startTracker('passwords', { passwordThrottle: createThrottle({ limit: 3, windowMs: 60_000, now: () => clock }) });
+  // Two sign-ins checked or waiting at once, so a small flood fills the queue.
+  t = await startTracker('passwords', { passwordThrottle: createThrottle({ limit: 3, windowMs: 60_000, now: () => clock }), passwordQueue: 2 });
 });
 after(() => t.close());
 beforeEach(async () => {
@@ -108,6 +109,22 @@ test('after its wrong tries an email is refused, even with the right password, u
   assert.equal((await signIn({ email: 'kate@example.com', password: PASSWORD })).status, 200, 'another email');
   clock += 61_000;
   assert.equal((await signIn({ email: 'robin@studio.example', password: PASSWORD })).status, 200, 'the window passed');
+});
+
+test('a flood of sign-ins at many emails is refused past the queue’s most, a 503 that says when to try again, and the next sign-in works', async () => {
+  setPassword(ROBIN, PASSWORD);
+  const flood = await Promise.all(
+    Array.from({ length: 16 }, async (_, i) => {
+      const res = await t.send(null, 'POST', '/api/sign-in/password', { email: `someone-${i}@flood.example`, password: 'nobody’s password at all' }, { origin: t.base });
+      return { status: res.status, retryAfter: res.headers.get('retry-after'), body: await res.json() };
+    }),
+  );
+  const busy = flood.filter((x) => x.status === 503);
+  assert.ok(busy.length > 0, 'past the queue’s most, refused rather than queued');
+  assert.ok(flood.some((x) => x.status === 401), 'those that queued were checked');
+  assert.deepEqual([...new Set(flood.map((x) => x.status))].sort(), [401, 503]);
+  for (const x of busy) assert.deepEqual([x.retryAfter, x.body], [String(PASSWORD_BUSY_SECONDS), { error: PASSWORD_SAYS.busy }]);
+  assert.equal((await signIn({ email: 'robin@studio.example', password: PASSWORD })).status, 200, 'the queue drained: a sign-in goes through');
 });
 
 test('a password set again ends the person’s sessions and the old one; an admin taking their access ends it too', async () => {

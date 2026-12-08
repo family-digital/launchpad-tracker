@@ -25,7 +25,7 @@ read>" }` with its status. Dates are `YYYY-MM-DD`, times ISO 8601 with their zon
   | `task.own`: be a task's owner | | ✓ | ✓ |
   | `agent.key`: make and revoke the agent's key | | | ✓ |
   | `agents.manage`: add agents, change their scope, make their keys and remove them ("Agents"); **never on the company's Tracker** | | | ✓ |
-  | `tracker.import`: import an artifact export | | | ✓ |
+  | `tracker.import`: import a Tracker export | | | ✓ |
   | `project.change`: change the project's settings | | | ✓ |
   | `people.invite`: invite people by email, see everyone, change the role of an invited person or one who signs in with Google, take an invited person's access | | | ✓ |
   | `eng.read`: Engineering's cost and velocity ("Engineering", below), **staff alone** | | staff | staff |
@@ -248,7 +248,7 @@ Setting a password for someone ends all of their sessions. Changing your own end
 
 | Call | Who | What |
 |---|---|---|
-| `POST /api/sign-in/password` | anyone | `{ email, password }`. Makes the session and answers `{ signedIn: true }`. A wrong password and an email with no password get the same `401` (*That email and password don't match*) in about the same time, because an unknown email is checked against a hash of nothing. After 10 wrong tries in 15 minutes, an email gets `429` until the window passes, whoever is trying. A body without both is a `400`. |
+| `POST /api/sign-in/password` | anyone | `{ email, password }`. Makes the session and answers `{ signedIn: true }`. A wrong password and an email with no password get the same `401` (*That email and password don't match*) in about the same time, because an unknown email is checked against a hash of nothing. After 10 wrong tries in 15 minutes, an email gets `429` until the window passes, whoever is trying. Passwords are checked one at a time: while 20 sign-ins are already being checked or waiting (about a second's work), another, at any email, is a `503` with `Retry-After: 5` (*Too many sign-ins at once. Wait a few seconds and try again.*), and counts as no try. A body without both is a `400`. |
 | `POST /api/people/passwords` | `people.invite` | `{ email, name, role }`, as an invite takes. Answers `201 { person, password }`: `person` is the People list's row with `via: ["password"]`, and `password` is shown this once. An email someone here already has is a `409`. Someone whose access was taken is the same person again, with their access back. |
 | `POST /api/people/:id/password` | `people.invite` | A new password for an invited person, alongside an emailed link if they have one. Answers `{ person, password }`; their sessions and old password stop working. Refused as taking access is: your own (`409`), a person who signs in only with Google or the host app (`409`), or no such person (`404`). |
 | `GET /api/me/password` | any person | `{ has }`: whether you sign in with a password, which decides whether the page shows Password. |
@@ -378,7 +378,7 @@ saves.
 | `POST /api/tracker/comments` | `comment.write` | `{ kind, id, body }`; `201` with the comment. |
 | `PATCH /api/tracker/comments/:id` | `comment.write` | `{ body }` (its author's alone) and/or `{ resolved }` (anyone's). |
 | `DELETE /api/tracker/comments/:id` | `comment.write` | Its author's alone. |
-| `POST /api/tracker/import` | `tracker.import` | An artifact export with `people` (its people keys to person ids) and `replace`; `201` `{ imported, leftEmpty }`. |
+| `POST /api/tracker/import` | `tracker.import` | A Tracker export (what `GET /api/agent/export` answers, or a plan's from `scripts/plan-export.js`) with `people` (its people keys to person ids) and `replace`; `201` `{ imported, leftEmpty }`. |
 | `GET /api/tracker/agent-key` | `agent.key` | `{ key: { last4, createdBy: { id, name } \| null, createdAt, lastUsedAt } \| null }`; `createdBy` is null for a key made on the server by `scripts/agent-key.js`. |
 | `POST /api/tracker/agent-key` | `agent.key` | A new key, the live one revoked; `201` `{ key: "pmt_…", last4, … }`, the only time the key is shown. |
 | `DELETE /api/tracker/agent-key` | `agent.key` | Revokes the live key. |
@@ -464,9 +464,9 @@ done work, and it removes nothing.
 |---|---|
 | `GET /api/agent/tracker` | The same answer as `GET /api/tracker`. |
 | `GET /api/agent/project` | The project's settings, as `GET /api/project` answers them (the calendar it counts weeks by). |
-| `GET /api/agent/export` | The daily copy, in the artifact's shape (`{ takenAt, mode, collections }`). |
+| `GET /api/agent/export` | The daily copy, a Tracker export (`{ takenAt, mode, collections }`): the shape an earlier tracker kept, which `POST /api/tracker/import` takes. |
 | `POST /api/agent/runs` | One run: what it read and found, a closed week, and any field a module adds (`server/modules.js`, `run`). |
-| `POST /api/agent/{kind}` | Adds an item, by the artifact's id if it names one. |
+| `POST /api/agent/{kind}` | Adds an item, by the id it names if it names one (`t-x-ui-12`). |
 | `PATCH /api/agent/{kind}/:id` | Changes an item it set, from `ifVersion`. |
 | `POST /api/agent/alerts` | Raises an alert of its own, or resolves one (below, "Alerts"). |
 | `POST /api/agent/surface` | The same, as one surface of an agent runtime (below, "The agent's surface"). |
@@ -635,7 +635,9 @@ item in the Tracker.*, and no count holds one). An agent of the `client` scope i
 read tools alone; `tracker_alerts` among them is `GET /api/alerts`, what a client reads on the page. A tool's arguments are checked against its schema first;
 what is wrong is the tool's answer (`isError: true`) in words a model can correct itself from, and
 so is a call's refusal, in the Tracker's own words. The stdio server (`mcp/server.js`) offers the
-same tools from the same definition (`server/mcp/tools.js`).
+same tools from the same definition (`server/mcp/tools.js`). It sends its key (`TRACKER_KEY`) to
+`TRACKER_URL` over https alone, or over plain http to this machine (localhost, 127.0.0.1 or [::1]),
+as the session command line does; any other address stops it before its first call, saying why.
 
 | Tool | Needs | Read | Read and comment | Work the plan | Read what a client sees | A person's key |
 |---|---|---|---|---|---|---|

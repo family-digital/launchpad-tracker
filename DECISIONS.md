@@ -1020,3 +1020,50 @@ requests that fixed them name each one:
 - **Why:** The repository is public and names no people; a reason still holds when the people
   change, and a finding number with no source explains nothing.
 - **Reversible:** Yes, as documentation.
+
+### The Tracker's import is "Import a Tracker export"; its pages and docs no longer name the tool it replaced
+- **What:** The import's button, dialog, empty state, file label and people legend say "Tracker
+  export" (`Import a Tracker export`; the empty state, *Nothing here yet: push a template's plan, or
+  import a Tracker export*), and so do `docs/API.md`, the agent surface's verb descriptions, the
+  refusals (`Send a Tracker export: …`), the scripts' and the code's comments. Identifiers follow
+  (`pickFields`, `TrackerExport`, `parseTrackerExport`), and the fixtures are
+  `tests/fixtures/export-sample.json` and `e2e/fixtures/export-small.json`. `docs/API.md` names the
+  history once: the export keeps the shape an earlier tracker used. A new integration test exports
+  a Tracker and imports the copy back, and every goal, task and date comes back unchanged.
+- **Why:** The pages and docs called the import's file "the artifact's daily copy", naming a tool
+  a new reader has never seen, and a fresh install's empty state showed that text to its first
+  admin. The import already takes what `GET /api/agent/export` answers, and the new test now holds
+  it to that, so "Tracker export" is the true name. The old shape still imports, including people
+  matched by an account id (`uid`).
+- **Reversible:** Yes: wording and names only; the import's format is unchanged.
+
+### A password sign-in is refused with a 503 while 20 are already waiting
+- **What:** `POST /api/sign-in/password` checks passwords one at a time, as before, but while 20
+  sign-ins are being checked or waiting (`PASSWORD_QUEUE`, about a second of scrypt), another is
+  answered `503` with `Retry-After: 5` (*Too many sign-ins at once. Wait a few seconds and try
+  again.*), at any email, and counts as no wrong try. An admin's password calls and a person's own
+  change still wait their turn. The refusal is logged once when it starts, not on every try. The
+  README says to rate-limit `/api/sign-in/*` by address at the TLS proxy.
+- **Why:** The wrong-try limit is per email, so tries at many emails got past it, and the queue
+  had no end: a flood held every sign-in up behind it and grew memory with every waiting call.
+  Refusing past a bound keeps both in check; only the proxy sees the caller's address, so the
+  per-address limit belongs there.
+- **Reversible:** Yes: the bound is one constant.
+
+### The stdio MCP server sends its key over https alone, or over plain http to this machine
+- **What:** `mcp/server.js` (and `httpApi` in `server/mcp/tools.js`) refuse a `TRACKER_URL` that
+  is plain http to any host but localhost, 127.0.0.1 or [::1], or that isn't an http or https
+  address, before the first call, with the session command line's words.
+- **Why:** It sent `TRACKER_KEY` to any address, so a mistyped `http://` URL sent a person's or an
+  agent's key across the network readable. The session command line already refused that; the two
+  clients now hold one rule.
+- **Reversible:** Yes.
+
+### A Tracker on one machine needs its proxy to set X-Forwarded-Proto
+- **What:** The README's "On one machine" and `deploy/compose.yml` say that the TLS proxy must
+  set `X-Forwarded-Proto: https`, replacing any the caller sent, with the nginx lines for it and
+  for a per-address rate limit on `/api/sign-in/*`.
+- **Why:** Through the container's published port the Tracker sees a call come from Docker's
+  network, not its own loopback, and without the header it can't tell the call came over https, so it refuses agents', sessions' and the
+  collector's keys. nginx doesn't send the header unless told, and the docs never said so.
+- **Reversible:** Yes: documentation only.

@@ -184,7 +184,7 @@ export function createTrackerStore(db, { modules = MODULES } = {}) {
    * person's write is `set_by: person`; the agent's `set_by: agent` with no
    * person, and what the agent adds is proposed unless it is extra done work.
    * A change of owner records who assigned it. `meta` is the import's alone:
-   * an item's own who and when, as the artifact kept them. `why` is what the
+   * an item's own who and when, as the export kept them. `why` is what the
    * change is kept with beside who: `{ reason, overrode }` (null for none), and
    * `by.as` the agent a call named under a shared key. **A change made with a
    * key (`keyed`) to a task's done check, once it has one, says why**: a check is
@@ -516,7 +516,7 @@ export function createTrackerStore(db, { modules = MODULES } = {}) {
   }
 
   /**
-   * An artifact export written into the Tracker: `planTrackerImport`'s plan,
+   * A Tracker export written into the Tracker: `planTrackerImport`'s plan,
    * all of it or none, in one transaction holding the Tracker's tables.
    * Refused while they hold anything, unless `replace`, which empties them
    * first (comments and runs too). Every item goes through the one item

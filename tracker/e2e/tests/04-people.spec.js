@@ -48,7 +48,7 @@ test('a client reads everything and comments, and sees none of the team’s or a
   const { page, person: kate } = await signedIn(browser, { name: 'Kate Client', role: 'client' });
   await expect(page.getByRole('heading', { name: 'Goals on the road' })).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('[data-lt-signed-in]')).toHaveText('Kate Client');
-  for (const name of ['+ Add', 'Project settings', 'Import from the artifact', 'Make a new key']) {
+  for (const name of ['+ Add', 'Project settings', 'Import a Tracker export', 'Make a new key']) {
     await expect(page.getByRole('button', { name, exact: true }), name).toHaveCount(0);
   }
   for (const section of ['agent-key', 'import', 'import-empty', 'setup']) await expect(page.locator(`[data-lt-tracker-section="${section}"]`), section).toHaveCount(0);

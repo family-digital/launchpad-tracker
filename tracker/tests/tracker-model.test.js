@@ -72,7 +72,7 @@ const chimes = {
   }),
 };
 
-test('the kinds and their fields: the artifact’s names, each stored in one column', () => {
+test('the kinds and their fields: the calls’ names, each stored in one column', () => {
   assert.deepEqual(TRACKER_KINDS, ['goals', 'tasks', 'dates']);
   for (const kind of TRACKER_KINDS) {
     const columns = Object.values(TRACKER_FIELDS[kind]).map((f) => f.column);
@@ -141,7 +141,7 @@ test('parseTrackerItem: a new task starts as todo, takes only what it has, and t
   assert.deepEqual(parseTrackerItem('tasks', { title: '  Ship it ' }, { creating: true }), { value: { fields: { title: 'Ship it', status: 'todo' } } });
   assert.deepEqual(parseTrackerItem('dates', { kind: 'milestone', title: 'Beta', target: '2026-12-01' }, { creating: true }).value.fields, { kind: 'milestone', title: 'Beta', target: '2026-12-01', status: 'open' });
   assert.deepEqual(parseTrackerItem('tasks', { title: 'x', owner: '', goal: null, priority: '', parts: null, extra: null }, { creating: true }).value.fields,
-    { title: 'x', status: 'todo', owner: null, goal: null, priority: null, parts: [], extra: false }, '"" and null clear a field, as the artifact wrote none');
+    { title: 'x', status: 'todo', owner: null, goal: null, priority: null, parts: [], extra: false }, '"" and null clear a field, as an export writes none');
   assert.deepEqual(parseTrackerItem('tasks', { note: 'later' }), { value: { fields: { note: 'later' } } }, 'a change: only what was sent');
   assert.deepEqual(parseTrackerItem('tasks', { proposed: false }), { value: { fields: {}, proposed: false } }, 'accepting a proposal');
 });
@@ -159,7 +159,7 @@ test('parseTrackerItem: every refusal in words', () => {
   assert.equal(no('chimes', { title: 'x' }), TRACKER_SAYS.badKind);
   assert.equal(no('tasks', { title: 'x'.repeat(301) }), "Task's title is at most 300 characters.");
   assert.equal(no('tasks', { what: 'x'.repeat(4001) }), "Task's what is at most 4000 characters.");
-  assert.equal(parseTrackerItem('tasks', { what: 'x'.repeat(1034), note: 'x'.repeat(243) }).error, undefined, 'the real copy of 19 Nov: longer than the artifact’s own form allowed');
+  assert.equal(parseTrackerItem('tasks', { what: 'x'.repeat(1034), note: 'x'.repeat(243) }).error, undefined, 'long texts, within the fields’ limits');
   assert.equal(no('tasks', { status: 'blocked' }), "Task's status must be one of todo, doing, qa, approved, done, decide.");
   assert.equal(no('tasks', { start: '2026-02-30' }), "Task's start must be a date, YYYY-MM-DD.");
   assert.equal(no('tasks', { week: '2026-W54' }), "Task's week must be a week, YYYY-Www.");
@@ -198,7 +198,7 @@ test('trackerItemRefusal: dates in order, a milestone’s one date, never waitin
   assert.equal(trackerItemRefusal('tasks', { id: 't-a', waitsOn: ['t-a'] }), TRACKER_SAYS.waitsOnItself);
 });
 
-test('trackerIdPrefix: the artifact’s prefixes', () => {
+test('trackerIdPrefix: each kind’s prefix', () => {
   assert.deepEqual(['goals', 'tasks'].map((k) => trackerIdPrefix(k)), ['g', 't']);
   assert.equal(trackerIdPrefix('dates', { kind: 'milestone' }), 'm');
   assert.equal(trackerIdPrefix('dates'), 'm');
@@ -221,7 +221,7 @@ test('comments: an item and 1 to 2,000 characters; a change is its words or reso
   assert.ok(parseTrackerCommentChange({}).error);
 });
 
-test('the answers: the artifact’s names, null for none, removed and who', () => {
+test('the answers: the fields’ names, null for none, removed and who', () => {
   const row = {
     id: 't-a', title: 'A', what: null, goal_id: 'g-1', owner_id: 'u-1', assigned_by: 'u-2', status: 'doing', week: '2026-W47',
     start_date: '2026-11-16', end_date: null, priority: null, note: null, parts: [{ t: 'x', s: 'done' }], waits_on: [], src: null, url: null,
@@ -271,7 +271,7 @@ test('parseTrackerRun: a mode, times with their zone, lists of objects, a week a
   assert.equal(no({ mode: 'daily', secret: 1 }), 'secret isn’t a field of a run.');
 });
 
-test('trackerExport: the artifact’s shape; dates back to milestones, the run as meta/agent', () => {
+test('trackerExport: the export’s shape; dates back to milestones, the run as meta/agent', () => {
   const item = (id, data) => ({ id, version: 2, updatedAt: '2026-11-18T12:00:00.000Z', ...data });
   const copy = trackerExport({
     goals: [item('g-1', { name: 'G' })],
@@ -299,14 +299,14 @@ test('trackerExport: the artifact’s shape; dates back to milestones, the run a
 const doc = (id, data, version = 1) => ({ id, version, updatedAt: '2026-11-18T12:00:00Z', data });
 const exportWith = (collections) => ({ takenAt: '2026-11-18T12:13:00Z', mode: 'daily', collections: { goals: [], tasks: [], milestones: [], weeks: [], meta: [], people: [], ...collections } });
 
-test('planTrackerImport: who through the people map or a claude.ai account’s key; owners not mapped or not on the team left empty and listed', () => {
+test('planTrackerImport: who through the people map or an account id a people entry names; owners not mapped or not on the team left empty and listed', () => {
   const users = new Map([['u-a', { team: true }], ['u-c', { team: false }]]);
   const plan = planTrackerImport({
     ...exportWith({
-      people: [doc('ari', { name: 'Ari', uid: 'u_claude_a' }), doc('cole', { name: 'Cole' })],
+      people: [doc('ari', { name: 'Ari', uid: 'acct-ari' }), doc('cole', { name: 'Cole' })],
       tasks: [
-        doc('t-a', { title: 'A', owner: 'ari', createdBy: 'u_claude_a', updatedBy: 'claude', assignedBy: 'ari', setBy: 'agent', proposed: true }, 3),
-        doc('t-b', { title: 'B', owner: 'cole', removed: true, removedBy: 'u_claude_a' }),
+        doc('t-a', { title: 'A', owner: 'ari', createdBy: 'acct-ari', updatedBy: 'claude', assignedBy: 'ari', setBy: 'agent', proposed: true }, 3),
+        doc('t-b', { title: 'B', owner: 'cole', removed: true, removedBy: 'acct-ari' }),
         doc('t-c', { title: 'C', owner: 'jacob', goal: 'g-gone' }),
       ],
     }),
@@ -350,8 +350,8 @@ test('planTrackerImport: milestones are dates on their target, `when` kept in no
 });
 
 test('planTrackerImport and its options: refused in words', () => {
-  assert.equal(TRACKER_IMPORT_SAYS.shape, 'Send an artifact export: { takenAt, mode, collections: { goals, tasks, milestones, weeks, meta, people } }, each a list of { id, version, updatedAt, data }.');
-  assert.equal(trackerImportShape([chimes]), 'Send an artifact export: { takenAt, mode, collections: { goals, tasks, bells, milestones, weeks, meta, people } }, each a list of { id, version, updatedAt, data }.');
+  assert.equal(TRACKER_IMPORT_SAYS.shape, 'Send a Tracker export: { takenAt, mode, collections: { goals, tasks, milestones, weeks, meta, people } }, each a list of { id, version, updatedAt, data }.');
+  assert.equal(trackerImportShape([chimes]), 'Send a Tracker export: { takenAt, mode, collections: { goals, tasks, bells, milestones, weeks, meta, people } }, each a list of { id, version, updatedAt, data }.');
   assert.deepEqual(planTrackerImport({}, new Map()), { error: TRACKER_IMPORT_SAYS.shape });
   assert.deepEqual(planTrackerImport(exportWith({ tasks: 'x' }), new Map()), { error: TRACKER_IMPORT_SAYS.shape });
   assert.equal(planTrackerImport(exportWith({ tasks: [doc('T A', { title: 'x' })] }), new Map()).error, `tasks T A: ${TRACKER_SAYS.badId}`);
@@ -409,7 +409,7 @@ test('a module’s run field with a collection of its own: in the daily copy aft
   assert.deepEqual(copy.collections.meta[0].data, { ranAt: '2026-11-18T12:00:00.000Z', mode: 'daily', note: 'n', lastRung: '2026-11-18T11:00:00.000Z' });
   assert.deepEqual(trackerExport({ ...tracker, run: null }, '2026-11-19T12:00:00.000Z', [bell]).collections.bells, [], 'no run: none');
 
-  assert.equal(trackerImportShape([bell]), 'Send an artifact export: { takenAt, mode, collections: { goals, tasks, milestones, weeks, bells, meta, people } }, each a list of { id, version, updatedAt, data }.');
+  assert.equal(trackerImportShape([bell]), 'Send a Tracker export: { takenAt, mode, collections: { goals, tasks, milestones, weeks, bells, meta, people } }, each a list of { id, version, updatedAt, data }.');
   assert.equal(trackerImportShape(), TRACKER_IMPORT_SAYS.shape);
   const back = planTrackerImport(copy, new Map(), [bell]).value.runs[0];
   assert.deepEqual([back.bells, back.last_rung.toISOString(), back.note], ['[{"n":4},{"n":5}]', '2026-11-18T11:00:00.000Z', 'n']);

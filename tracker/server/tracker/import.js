@@ -1,5 +1,5 @@
-// The Tracker's import of a daily export in the artifact's format: one daily
-// export, its people mapped to this Tracker's, written all or nothing. The one
+// The Tracker's import of a Tracker export (another Tracker's daily copy, or a
+// plan's): one export, its people mapped to this Tracker's, written all or nothing. The one
 // implementation `POST /api/tracker/import` and `scripts/tracker-import.js`
 // both run: the options checked, the people the map names read, the plan worked
 // out (`planTrackerImport`), then written in one transaction (`importTracker`).

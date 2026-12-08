@@ -41,10 +41,10 @@ export const TRACKER_RUN_MODES = ['daily', 'plan'];
 
 /** Each kind's word in a sentence. */
 const TRACKER_NOUN = { goals: 'goal', tasks: 'task', dates: 'date' };
-/** The prefix a new item's id takes (`items`, the Tracker's: `itemsOf`): the artifact's own (`t-…`, `m-…`, `g-…`). */
+/** The prefix a new item's id takes (`items`, the Tracker's: `itemsOf`): `t-…`, `m-…`, `g-…`. */
 export const trackerIdPrefix = (kind, value = {}, items = PLAIN_ITEMS) => items.prefix(kind, value);
 
-/** An id the agent or an import names: the artifact's (`t-ask-client`, `t-x-ui-12`), at most 100 characters. */
+/** An id the agent or an import names (`t-ask-client`, `t-x-ui-12`): a letter, a dash, then lower-case letters, digits and dashes, at most 100 characters. */
 export const TRACKER_ID_RE = /^[a-z]-[a-z0-9][a-z0-9-]{0,97}$/;
 const WEEK_RE = /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/;
 
@@ -346,7 +346,7 @@ function trackerValue(noun, name, spec, raw) {
  * An item's fields from a call's body: `{ value: { fields, proposed, id } }`
  * or `{ error }`, in words. **`creating`** fills what a new item starts as and
  * needs its title; otherwise only what was sent is changed. `id` is taken only
- * when `allowId` (the agent and an import name the artifact's ids). A name the
+ * when `allowId` (the agent and an import name their own ids). A name the
  * kind doesn't have is refused, never ignored.
  */
 export function parseTrackerItem(kind, body, { creating = false, allowId = false, items = PLAIN_ITEMS } = {}) {
@@ -424,7 +424,7 @@ export function withReady(tasks) {
 
 /**
  * A stored row (`to_jsonb` of the kind's table) as the calls answer it: the
- * artifact's names, dates `YYYY-MM-DD`, times ISO, `null` for none, `removed`
+ * fields' names, dates `YYYY-MM-DD`, times ISO, `null` for none, `removed`
  * and who set it. Never anything not in `TRACKER_FIELDS` but the item's own facts.
  */
 export function trackerItemAnswer(kind, row, items = PLAIN_ITEMS) {
@@ -629,7 +629,7 @@ export const trackerRunAnswer = (row, modules = []) =>
 
 /**
  * The calls whose JSON body may be bigger than express's 100 KB (7.107,
- * 7.108): the Tracker's import (a whole artifact export) and the agent's calls
+ * 7.108): the Tracker's import (a whole Tracker export) and the agent's calls
  * (a run with all it found). `server.js`'s parser leaves them alone and each
  * parses its own, at `LARGE_JSON_LIMIT`.
  */
@@ -724,10 +724,10 @@ const exported = (item, data) => ({ id: item.id, version: item.version, updatedA
 
 // ---- the items: the plain Tracker's, and what modules add --------
 
-/** A value an artifact document left blank (`''`, or not there): null. */
+/** A value an export's document left blank (`''`, or not there): null. */
 export const blankToNull = (v) => (v === '' || v === undefined ? null : v);
-/** An artifact document's `data`, the fields `names` alone, each blank one null: what an import reads of it. */
-export const artifactPick = (data, names) => Object.fromEntries(names.filter((n) => data[n] !== undefined).map((n) => [n, blankToNull(data[n])]));
+/** An export document's `data`, the fields `names` alone, each blank one null: what an import reads of it. */
+export const pickFields = (data, names) => Object.fromEntries(names.filter((n) => data[n] !== undefined).map((n) => [n, blankToNull(data[n])]));
 
 /**
  * The items the plain Tracker holds (`itemsOf` adds the modules'): its `kinds`; each one's `fields`, what a new one
@@ -735,7 +735,7 @@ export const artifactPick = (data, names) => Object.fromEntries(names.filter((n)
  * (`milestone`); where an item is on the page, as the MCP tools link it (`link`: a path, or '' for the page); each
  * kind's table and order, beyond the store's own (`tables`, `orders`); the export's collections of
  * items (`collections`, in order: each `{ name, kind, of, out, in }`, which items of the kind it holds, an item's
- * `data` from it without its id and version, and the fields an artifact document's `data` gives, given the items
+ * `data` from it without its id and version, and the fields an export document's `data` gives, given the items
  * these are); and how the agent's
  * surface and the MCP tools name them (`said`).
  */
@@ -750,12 +750,12 @@ const PLAIN_ITEMS = Object.freeze({
   tables: {},
   orders: {},
   collections: [
-    { name: 'goals', kind: 'goals', in: (data, items) => artifactPick(data, Object.keys(items.fields.goals)) },
+    { name: 'goals', kind: 'goals', in: (data, items) => pickFields(data, Object.keys(items.fields.goals)) },
     {
       name: 'tasks',
       kind: 'tasks',
       in: (data, items) => {
-        const fields = artifactPick(data, Object.keys(items.fields.tasks));
+        const fields = pickFields(data, Object.keys(items.fields.tasks));
         return { ...fields, status: fields.status ?? 'todo', waitsOn: data.waitsOn === undefined ? [] : data.waitsOn };
       },
     },
@@ -767,7 +767,7 @@ const PLAIN_ITEMS = Object.freeze({
       out: ({ kind, target, ...rest }) => ({ ...rest, date: target, kind: 'target' }),
       in: (data) => ({
         kind: 'milestone',
-        ...artifactPick(data, ['title', 'until', 'status', 'hitOn', 'goal']),
+        ...pickFields(data, ['title', 'until', 'status', 'hitOn', 'goal']),
         target: blankToNull(data.date),
         notes: [blankToNull(data.notes), blankToNull(data.when) && `When: ${data.when}`].filter(Boolean).join(' ') || null,
         source: blankToNull(data.src ?? data.source),
@@ -789,15 +789,15 @@ const PLAIN_ITEMS = Object.freeze({
 export const itemsOf = (modules = []) => modules.reduce((items, m) => (m.items ? Object.freeze(m.items(items)) : items), PLAIN_ITEMS);
 
 /**
- * The daily copy (`GET /api/agent/export`), in the artifact's export
- * shape (a dated `tracker/YYYY-MM-DD.json`): `takenAt`, `mode`, and
+ * The daily copy (`GET /api/agent/export`), in the Tracker's export shape,
+ * the one an import takes (kept in git as a dated `tracker/YYYY-MM-DD.json`, say): `takenAt`, `mode`, and
  * `collections`, each a list of `{ id, version, updatedAt, data }`. The items
  * go to their collections (`itemsOf`'s: a milestone's `date` its target); the
  * latest run is `meta/agent`; each closed week a
  * `weeks` entry; the team `people`. A run field a module gives a collection of
  * its own (`modules`, its `collection`) is that collection, by the field's
  * name, one entry to each of its objects, and is left out of `meta/agent`.
- * Owners and everyone named are user ids, not the artifact's people keys.
+ * Owners and everyone named are this Tracker's person ids, the `people` collection's keys.
  */
 export function trackerExport(tracker, takenAt, modules = []) {
   const strip = ({ id, version, ...rest }) => rest;
@@ -821,7 +821,7 @@ export function trackerExport(tracker, takenAt, modules = []) {
   };
 }
 
-// ---- the Tracker's import from the artifact -----------------------
+// ---- the Tracker's import of an export ----------------------------
 
 /** The collections an export may hold besides the items': the closed weeks, the agent's run, the team. */
 const OTHER_COLLECTIONS = ['weeks', 'meta', 'people'];
@@ -832,11 +832,11 @@ const collectionsOf = (modules = []) =>
     runFieldsOf(modules).filter((f) => f.collection).map((f) => ({ after: f.collection.after, entry: [f.name] })),
   ).map(([name]) => name);
 /** What an export is, said when one isn't (`modules`, the Tracker's: their collections are named too). */
-export const trackerImportShape = (modules = []) => `Send an artifact export: { takenAt, mode, collections: { ${collectionsOf(modules).join(', ')} } }, each a list of { id, version, updatedAt, data }.`;
+export const trackerImportShape = (modules = []) => `Send a Tracker export: { takenAt, mode, collections: { ${collectionsOf(modules).join(', ')} } }, each a list of { id, version, updatedAt, data }.`;
 
 export const TRACKER_IMPORT_SAYS = Object.freeze({
   shape: trackerImportShape(),
-  people: 'people maps the artifact’s people keys to this Tracker’s people, by id: { "ari": "<person id>", … }.',
+  people: 'people maps the export’s people keys to this Tracker’s people, by id: { "ari": "<person id>", … }.',
   replace: 'replace must be true or false.',
   notEmpty: 'The Tracker holds data already. Send replace: true to replace all of it with this export.',
   noUser: (key) => `people.${key} names no one in this Tracker.`,
@@ -879,15 +879,15 @@ function waitsInOrder(tasks) {
 }
 
 /**
- * What an artifact export becomes, worked out before anything is
+ * What a Tracker export becomes, worked out before anything is
  * written: `{ value: { items, runs, leftEmpty } }` or `{ error }`. `users` is
  * everyone the people map names, by id, with whether each may own a task (`team`).
  * - **The items' collections** (`itemsOf`'s: goals, tasks, milestones) go across, each by
  *   its own id, through `parseTrackerItem`'s checks; milestones are `dates` of
  *   kind `milestone`. Each keeps `removed`, `setBy`, `proposed`, its version,
  *   its dates and who made and changed it.
- * - **Who**: a people key through `people`, or a claude.ai account through the
- *   key its `uid` is; Claude, or anyone unknown, is no one.
+ * - **Who**: a people key through `people`, or an account id that a people entry
+ *   names as its `uid`, through that entry's key; anyone unknown is no one.
  * - **What can't link is left empty and listed** (`leftEmpty`): an owner whose
  *   key isn't mapped or isn't the team's, a goal not in the export, a wait
  *   on a task not in it.

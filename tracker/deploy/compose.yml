@@ -9,8 +9,12 @@
 # launchpad-tracker:local; set it to a release's image to run that instead.
 #
 # The app answers on 127.0.0.1:${TRACKER_PORT:-3000}; the machine's own TLS
-# proxy (Caddy, nginx, a load balancer) serves it at APP_URL. Postgres keeps
-# its data in the `tracker-data` volume and is reachable from the app alone.
+# proxy (Caddy, nginx, a load balancer) serves it at APP_URL. The proxy sets
+# `X-Forwarded-Proto: https` on every call it passes on (nginx:
+# `proxy_set_header X-Forwarded-Proto https;`), or agents' and sessions' keys
+# are refused, and rate-limits /api/sign-in/* by address (README.md, "On one
+# machine"). Postgres keeps its data in the `tracker-data` volume and is
+# reachable from the app alone.
 name: tracker
 
 services:

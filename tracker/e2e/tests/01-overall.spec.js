@@ -1,5 +1,5 @@
 // Flow 01: Overall. An admin opens the Tracker from the host's link;
-// Overall's sections come in the artifact's order: the band, Tasks done over time, Goals on the road,
+// Overall's sections come in their order: the band, Tasks done over time, Goals on the road,
 // Needs attention, the panels, Removed, the import and the agent's key. On the road a goal opens to its
 // tasks, and a task's first press opens its panel inline, right under its own row, without the page moving;
 // a second press closes it. A goal pressed is in focus (the others fade, Escape clears it), the arrow keys

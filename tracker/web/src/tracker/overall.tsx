@@ -41,7 +41,7 @@ import { Empty, Foot, Head, LINK_BTN, Pill, SMALL_BTN, TCARD, TaskLine, Who, use
 const fmtT = (t: number | null | undefined) => (t !== null && t !== undefined && Number.isFinite(t) ? fmt(dayAt(t)) : '');
 
 /**
- * Overall (the artifact's first tab), in its order: the band (where the road
+ * Overall (the first tab), in its order: the band (where the road
  * stands against the plan's targets and any dates a module adds, and the
  * facts, over a calendar strip), Tasks done over time, Goals on the road,
  * Needs attention, the alerts (what the daily rules and the agent raised), the
@@ -220,7 +220,7 @@ function niceMax(v: number) {
 }
 
 /**
- * Tasks done over time (the artifact's burn-up): done and the plan's size each
+ * Tasks done over time (a burn-up): done and the plan's size each
  * week, the plan's major dates and any a module adds, and where done is
  * heading at the recent pace as a cone. A pointer over it says each week's
  * numbers; the same numbers are a table in words under it.

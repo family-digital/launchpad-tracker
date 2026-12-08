@@ -131,3 +131,14 @@ test('a wrong key is told so when Claude Code asks for the tools, and it won’t
   const { code, stderr } = await unset.close();
   assert.deepEqual([code, stderr.trim()], [1, 'Set TRACKER_URL (the Tracker’s address) and TRACKER_KEY (a key you made on its page, pmp_…, or an agent’s, pma_…).']);
 });
+
+test('it won’t send a key over plain http to another machine: it stops before the first call, saying why', async () => {
+  const key = await keyFor(await t.person('Dev Lee', 'team'));
+  for (const url of ['http://192.0.2.10:3000', 'http://tracker.example.com']) {
+    const { code, stderr } = await mcp(key, { TRACKER_URL: url }).close();
+    assert.deepEqual([code, stderr.trim()], [1, `${url} is not https: a key is never sent in the clear. Use its https address.`], url);
+  }
+  const { code, stderr } = await mcp(key, { TRACKER_URL: 'ftp://tracker.example.com' }).close();
+  assert.deepEqual([code, stderr.trim()], [1, 'TRACKER_URL should be the Tracker’s address, https://…, not "ftp://tracker.example.com".']);
+  assert.equal((await mcp(key, { TRACKER_URL: 'https://tracker.example.com' }).close()).code, 0, 'https starts, and nothing is called until asked');
+});
